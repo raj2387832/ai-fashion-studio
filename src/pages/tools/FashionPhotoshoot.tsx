@@ -6,6 +6,7 @@ import { Camera, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
+import { aiGenerate } from "@/lib/ai-generate";
 
 const styles = [
   { id: "editorial", label: "Editorial" },
@@ -20,14 +21,30 @@ const FashionPhotoshoot = () => {
   const [generating, setGenerating] = useState(false);
   const [results, setResults] = useState<string[]>([]);
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!image) { toast.error("Please upload a photo first"); return; }
     setGenerating(true);
-    setTimeout(() => {
-      setResults(Array(4).fill(image));
+    try {
+      const allImages: string[] = [];
+      for (let i = 0; i < 2; i++) {
+        const images = await aiGenerate({
+          tool: "fashion-photoshoot",
+          imageBase64: image,
+          options: { style: styles.find(s => s.id === selectedStyle)?.label || selectedStyle },
+        });
+        allImages.push(...images);
+      }
+      setResults(allImages.length > 0 ? allImages : []);
+      if (allImages.length > 0) {
+        toast.success("Photoshoot images generated!");
+      } else {
+        toast.error("No images generated. Please try again.");
+      }
+    } catch (e: any) {
+      toast.error(e.message || "Generation failed");
+    } finally {
       setGenerating(false);
-      toast.success("Photoshoot images generated!");
-    }, 4000);
+    }
   };
 
   return (
@@ -84,7 +101,7 @@ const FashionPhotoshoot = () => {
           <h2 className="mb-4 font-serif text-xl font-semibold text-foreground">Photoshoot Results</h2>
           {generating ? (
             <div className="grid grid-cols-2 gap-3">
-              {Array(4).fill(0).map((_, i) => (
+              {Array(2).fill(0).map((_, i) => (
                 <div key={i} className="aspect-[3/4] rounded-xl bg-muted animate-pulse" />
               ))}
             </div>

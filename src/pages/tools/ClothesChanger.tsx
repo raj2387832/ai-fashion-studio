@@ -6,6 +6,7 @@ import { Shirt, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
+import { aiGenerate } from "@/lib/ai-generate";
 
 const clothingTypes = [
   { id: "tshirt", label: "T-Shirt", emoji: "👕" },
@@ -24,16 +25,23 @@ const ClothesChanger = () => {
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!image) { toast.error("Please upload a photo first"); return; }
     if (!selectedClothing) { toast.error("Please select a clothing type"); return; }
     setGenerating(true);
-    // Mock generation
-    setTimeout(() => {
-      setResult(image); // In production, this would be the AI-generated result
-      setGenerating(false);
+    try {
+      const images = await aiGenerate({
+        tool: "clothes-changer",
+        imageBase64: image,
+        options: { clothingType: clothingTypes.find(c => c.id === selectedClothing)?.label || selectedClothing },
+      });
+      setResult(images[0] || image);
       toast.success("Outfit generated successfully!");
-    }, 3000);
+    } catch (e: any) {
+      toast.error(e.message || "Generation failed");
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
@@ -47,7 +55,6 @@ const ClothesChanger = () => {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Left: Upload & Options */}
         <div className="space-y-6">
           <Card className="border-border">
             <CardHeader>
@@ -90,20 +97,13 @@ const ClothesChanger = () => {
 
           <Button onClick={handleGenerate} className="w-full gap-2" size="lg" disabled={generating}>
             {generating ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Generating...
-              </>
+              <><Loader2 className="h-4 w-4 animate-spin" />Generating...</>
             ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                Generate New Outfit
-              </>
+              <><Sparkles className="h-4 w-4" />Generate New Outfit</>
             )}
           </Button>
         </div>
 
-        {/* Right: Result */}
         <Card className="border-border">
           <CardHeader>
             <CardTitle className="font-serif text-lg">Result</CardTitle>
