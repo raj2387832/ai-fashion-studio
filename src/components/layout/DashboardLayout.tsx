@@ -1,8 +1,9 @@
-import { Link, useLocation, Outlet } from "react-router-dom";
+import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import { 
   LayoutDashboard, Shirt, Palette, Image, Camera, User, Settings, 
   CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useState } from "react";
