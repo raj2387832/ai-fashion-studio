@@ -70,13 +70,16 @@ export const DashboardLayout = () => {
             {!collapsed && <span className="text-xs text-muted-foreground">Theme</span>}
             <ThemeToggle />
           </div>
-          <Link
-            to="/"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          <button
+            onClick={() => {
+              toast.success("Logged out successfully");
+              navigate("/");
+            }}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <LogOut className="h-4 w-4 shrink-0" />
             {!collapsed && "Log out"}
-          </Link>
+          </button>
         </div>
       </aside>
 
