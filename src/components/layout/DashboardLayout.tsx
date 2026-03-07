@@ -1,8 +1,9 @@
-import { Link, useLocation, Outlet } from "react-router-dom";
+import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import { 
   LayoutDashboard, Shirt, Palette, Image, Camera, User, Settings, 
   CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useState } from "react";
@@ -21,6 +22,7 @@ const sidebarLinks = [
 export const DashboardLayout = () => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -68,13 +70,16 @@ export const DashboardLayout = () => {
             {!collapsed && <span className="text-xs text-muted-foreground">Theme</span>}
             <ThemeToggle />
           </div>
-          <Link
-            to="/"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          <button
+            onClick={() => {
+              toast.success("Logged out successfully");
+              navigate("/");
+            }}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <LogOut className="h-4 w-4 shrink-0" />
             {!collapsed && "Log out"}
-          </Link>
+          </button>
         </div>
       </aside>
 
