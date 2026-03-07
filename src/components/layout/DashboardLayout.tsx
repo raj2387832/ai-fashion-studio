@@ -1,13 +1,14 @@
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import { 
-  LayoutDashboard, Shirt, Palette, Image, Camera, User, Settings, 
-  CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight
+  LayoutDashboard, Shirt, Palette, Image, Camera, User, 
+  CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight, Shield
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
 
 const sidebarLinks = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -15,18 +16,24 @@ const sidebarLinks = [
   { label: "Outfit Generator", href: "/tools/outfit-generator", icon: Palette },
   { label: "Background Changer", href: "/tools/background-changer", icon: Image },
   { label: "Fashion Photoshoot", href: "/tools/fashion-photoshoot", icon: Camera },
+  { label: "Billing", href: "/billing", icon: CreditCard },
   { label: "Profile", href: "/profile", icon: User },
-  { label: "Billing", href: "/pricing", icon: CreditCard },
 ];
 
 export const DashboardLayout = () => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
+  const { signOut, isAdmin } = useAuth();
+
+  const handleLogout = async () => {
+    await signOut();
+    toast.success("Logged out successfully");
+    navigate("/");
+  };
 
   return (
     <div className="flex min-h-screen bg-background">
-      {/* Sidebar */}
       <aside className={cn(
         "fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-border bg-card transition-all duration-300",
         collapsed ? "w-16" : "w-64"
@@ -52,9 +59,7 @@ export const DashboardLayout = () => {
                 to={link.href}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
                 title={collapsed ? link.label : undefined}
               >
@@ -63,6 +68,20 @@ export const DashboardLayout = () => {
               </Link>
             );
           })}
+
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors mt-4 border border-accent/30",
+                location.pathname.startsWith("/admin") ? "bg-accent text-accent-foreground" : "text-accent hover:bg-accent/10"
+              )}
+              title={collapsed ? "Admin Panel" : undefined}
+            >
+              <Shield className="h-4 w-4 shrink-0" />
+              {!collapsed && "Admin Panel"}
+            </Link>
+          )}
         </nav>
 
         <div className="border-t border-border p-3 space-y-1">
@@ -71,10 +90,7 @@ export const DashboardLayout = () => {
             <ThemeToggle />
           </div>
           <button
-            onClick={() => {
-              toast.success("Logged out successfully");
-              navigate("/");
-            }}
+            onClick={handleLogout}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <LogOut className="h-4 w-4 shrink-0" />
@@ -83,7 +99,6 @@ export const DashboardLayout = () => {
         </div>
       </aside>
 
-      {/* Main content */}
       <main className={cn("flex-1 transition-all duration-300", collapsed ? "ml-16" : "ml-64")}>
         <div className="p-6 lg:p-8">
           <Outlet />

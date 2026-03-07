@@ -1,21 +1,58 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Plus, Edit, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-
-const mockPlans = [
-  { id: 1, name: "Free", price: 0, limit: 5, active: true },
-  { id: 2, name: "Basic", price: 9, limit: 50, active: true },
-  { id: 3, name: "Pro", price: 29, limit: 500, active: true },
-];
+import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 const PlanManagement = () => {
-  const [plans] = useState(mockPlans);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [editPlan, setEditPlan] = useState<any>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [limit, setLimit] = useState("");
+
+  const fetchPlans = async () => {
+    const { data } = await supabase.from("plans").select("*").order("price");
+    if (data) setPlans(data);
+  };
+
+  useEffect(() => { fetchPlans(); }, []);
+
+  const openNew = () => { setEditPlan(null); setName(""); setPrice(""); setLimit(""); setDialogOpen(true); };
+  const openEdit = (plan: any) => { setEditPlan(plan); setName(plan.name); setPrice(String(plan.price)); setLimit(String(plan.generation_limit)); setDialogOpen(true); };
+
+  const handleSave = async () => {
+    if (!name || !price || !limit) { toast.error("Fill all fields"); return; }
+    if (editPlan) {
+      const { error } = await supabase.from("plans").update({ name, price: Number(price), generation_limit: Number(limit), updated_at: new Date().toISOString() }).eq("id", editPlan.id);
+      if (error) toast.error("Failed to update"); else toast.success("Plan updated");
+    } else {
+      const { error } = await supabase.from("plans").insert({ name, price: Number(price), generation_limit: Number(limit) });
+      if (error) toast.error("Failed to create"); else toast.success("Plan created");
+    }
+    setDialogOpen(false);
+    fetchPlans();
+  };
+
+  const toggleActive = async (plan: any) => {
+    await supabase.from("plans").update({ is_active: !plan.is_active }).eq("id", plan.id);
+    fetchPlans();
+    toast.success(`${plan.name} ${plan.is_active ? "disabled" : "enabled"}`);
+  };
+
+  const deletePlan = async (plan: any) => {
+    if (plan.name === "Free") { toast.error("Cannot delete Free plan"); return; }
+    await supabase.from("plans").delete().eq("id", plan.id);
+    fetchPlans();
+    toast.success("Plan deleted");
+  };
 
   return (
     <div className="space-y-6">
@@ -24,9 +61,7 @@ const PlanManagement = () => {
           <h1 className="font-serif text-3xl font-bold text-foreground">Plan Management</h1>
           <p className="mt-1 text-muted-foreground">Create and manage subscription plans.</p>
         </div>
-        <Button className="gap-2" onClick={() => toast.info("Plan editor coming with Stripe integration")}>
-          <Plus className="h-4 w-4" /> New Plan
-        </Button>
+        <Button className="gap-2" onClick={openNew}><Plus className="h-4 w-4" /> New Plan</Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -34,19 +69,22 @@ const PlanManagement = () => {
           <Card key={plan.id} className="border-border">
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <CardTitle className="font-serif text-xl">{plan.name}</CardTitle>
-              <Badge variant={plan.active ? "default" : "secondary"}>{plan.active ? "Active" : "Inactive"}</Badge>
+              <Badge variant={plan.is_active ? "default" : "secondary"}>{plan.is_active ? "Active" : "Inactive"}</Badge>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
                 <p className="text-3xl font-bold text-foreground">${plan.price}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
-                <p className="text-sm text-muted-foreground">{plan.limit} generations/month</p>
+                <p className="text-sm text-muted-foreground">{plan.generation_limit} generations/month</p>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="flex-1 gap-1">
+                <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={() => openEdit(plan)}>
                   <Edit className="h-3 w-3" /> Edit
                 </Button>
+                <Button variant="outline" size="sm" onClick={() => toggleActive(plan)}>
+                  <Switch checked={plan.is_active} className="pointer-events-none" />
+                </Button>
                 {plan.name !== "Free" && (
-                  <Button variant="outline" size="sm" className="text-destructive gap-1">
+                  <Button variant="outline" size="sm" className="text-destructive gap-1" onClick={() => deletePlan(plan)}>
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 )}
@@ -55,6 +93,20 @@ const PlanManagement = () => {
           </Card>
         ))}
       </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-serif">{editPlan ? "Edit Plan" : "New Plan"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2"><Label>Plan Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pro" /></div>
+            <div className="space-y-2"><Label>Price ($/month)</Label><Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="29" /></div>
+            <div className="space-y-2"><Label>Generation Limit</Label><Input type="number" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="500" /></div>
+            <Button onClick={handleSave} className="w-full">{editPlan ? "Update Plan" : "Create Plan"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
