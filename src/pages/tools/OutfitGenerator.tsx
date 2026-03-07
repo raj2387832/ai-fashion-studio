@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ImageUploader } from "@/components/tools/ImageUploader";
 import { Palette, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { downloadImage } from "@/lib/download";
 
 const OutfitGenerator = () => {
   const [image, setImage] = useState<string | null>(null);
