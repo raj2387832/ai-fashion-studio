@@ -1,0 +1,71 @@
+import { Link, useLocation, Outlet } from "react-router-dom";
+import {
+  LayoutDashboard, Users, CreditCard, Settings, BarChart3,
+  Package, Sparkles, Shield, ChevronLeft
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { cn } from "@/lib/utils";
+
+const adminLinks = [
+  { label: "Overview", href: "/admin", icon: LayoutDashboard },
+  { label: "Users", href: "/admin/users", icon: Users },
+  { label: "Plans", href: "/admin/plans", icon: CreditCard },
+  { label: "AI Settings", href: "/admin/ai-settings", icon: Settings },
+  { label: "Content", href: "/admin/content", icon: Package },
+  { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
+];
+
+export const AdminLayout = () => {
+  const location = useLocation();
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      <aside className="fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card">
+        <div className="flex h-16 items-center gap-2 border-b border-border px-4">
+          <Shield className="h-5 w-5 text-accent" />
+          <span className="font-serif text-lg font-bold text-foreground">Admin Panel</span>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3">
+          {adminLinks.map((link) => {
+            const active = location.pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                to={link.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                <link.icon className="h-4 w-4" />
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-border p-3 space-y-1">
+          <div className="flex items-center justify-between px-3">
+            <span className="text-xs text-muted-foreground">Theme</span>
+            <ThemeToggle />
+          </div>
+          <Link
+            to="/dashboard"
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Back to App
+          </Link>
+        </div>
+      </aside>
+
+      <main className="ml-64 flex-1 p-6 lg:p-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+};
