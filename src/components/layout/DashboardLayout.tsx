@@ -22,6 +22,7 @@ const sidebarLinks = [
 export const DashboardLayout = () => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <div className="flex min-h-screen bg-background">
