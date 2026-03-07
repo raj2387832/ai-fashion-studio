@@ -34,7 +34,7 @@ const faqs = [
 ];
 
 export const FAQ = () => (
-  <section className="py-16 lg:py-24">
+  <section className="py-20 lg:py-28 bg-card/50">
     <div className="container mx-auto px-4">
       <motion.div
         className="mx-auto max-w-2xl text-center"
@@ -42,10 +42,13 @@ export const FAQ = () => (
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
       >
-        <h2 className="font-serif text-3xl font-bold text-foreground sm:text-4xl">
+        <span className="mb-4 inline-block rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
+          FAQ
+        </span>
+        <h2 className="font-serif text-3xl font-bold text-foreground sm:text-4xl lg:text-5xl">
           Frequently Asked Questions
         </h2>
-        <p className="mt-4 text-muted-foreground">Everything you need to know about AI Fashion Studio.</p>
+        <p className="mt-4 text-lg text-muted-foreground">Everything you need to know about AI Fashion Studio.</p>
       </motion.div>
 
       <motion.div
@@ -55,13 +58,17 @@ export const FAQ = () => (
         viewport={{ once: true }}
         transition={{ delay: 0.2 }}
       >
-        <Accordion type="single" collapsible className="space-y-2">
+        <Accordion type="single" collapsible className="space-y-3">
           {faqs.map((faq, i) => (
-            <AccordionItem key={i} value={`faq-${i}`} className="rounded-lg border border-border bg-card px-4">
-              <AccordionTrigger className="text-left text-sm font-medium text-foreground hover:no-underline">
+            <AccordionItem
+              key={i}
+              value={`faq-${i}`}
+              className="rounded-xl border border-border bg-background px-5 data-[state=open]:border-primary/20 data-[state=open]:shadow-sm transition-all"
+            >
+              <AccordionTrigger className="text-left text-sm font-semibold text-foreground hover:no-underline py-5">
                 {faq.q}
               </AccordionTrigger>
-              <AccordionContent className="text-sm text-muted-foreground">
+              <AccordionContent className="text-sm leading-relaxed text-muted-foreground pb-5">
                 {faq.a}
               </AccordionContent>
             </AccordionItem>
