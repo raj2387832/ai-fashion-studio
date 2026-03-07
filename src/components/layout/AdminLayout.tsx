@@ -1,9 +1,8 @@
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, CreditCard, Settings, BarChart3,
-  Package, Sparkles, Shield, ChevronLeft
+  Package, Shield, ChevronLeft, Wallet
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +10,8 @@ const adminLinks = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
   { label: "Users", href: "/admin/users", icon: Users },
   { label: "Plans", href: "/admin/plans", icon: CreditCard },
-  { label: "AI Settings", href: "/admin/ai-settings", icon: Settings },
+  { label: "Stripe Settings", href: "/admin/stripe", icon: Wallet },
+  { label: "AI Providers", href: "/admin/ai-settings", icon: Settings },
   { label: "Content", href: "/admin/content", icon: Package },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
 ];
@@ -36,9 +36,7 @@ export const AdminLayout = () => {
                 to={link.href}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
                 <link.icon className="h-4 w-4" />
@@ -53,10 +51,7 @@ export const AdminLayout = () => {
             <span className="text-xs text-muted-foreground">Theme</span>
             <ThemeToggle />
           </div>
-          <Link
-            to="/dashboard"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted"
-          >
+          <Link to="/dashboard" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted">
             <ChevronLeft className="h-4 w-4" />
             Back to App
           </Link>

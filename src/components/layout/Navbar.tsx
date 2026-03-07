@@ -3,27 +3,26 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useAuth } from "@/contexts/AuthContext";
 
 const navLinks = [
   { label: "Features", href: "/#features", isHash: true },
   { label: "Pricing", href: "/pricing", isHash: false },
-  { label: "Tools", href: "/dashboard", isHash: false },
 ];
 
 export const Navbar = () => {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const handleNavClick = (href: string, isHash: boolean) => {
     setOpen(false);
     if (isHash) {
       const hashPart = href.split("#")[1];
       if (location.pathname === "/") {
-        // Same page - just scroll
         document.getElementById(hashPart)?.scrollIntoView({ behavior: "smooth" });
       } else {
-        // Different page - navigate then scroll
         navigate("/");
         setTimeout(() => {
           document.getElementById(hashPart)?.scrollIntoView({ behavior: "smooth" });
@@ -42,7 +41,6 @@ export const Navbar = () => {
           AI Fashion Studio
         </Link>
 
-        {/* Desktop nav */}
         <div className="hidden items-center gap-6 md:flex">
           {navLinks.map((link) => (
             <button
@@ -54,15 +52,22 @@ export const Navbar = () => {
             </button>
           ))}
           <ThemeToggle />
-          <Link to="/login">
-            <Button variant="ghost" size="sm">Log in</Button>
-          </Link>
-          <Link to="/signup">
-            <Button size="sm">Get Started</Button>
-          </Link>
+          {user ? (
+            <Link to="/dashboard">
+              <Button size="sm">Dashboard</Button>
+            </Link>
+          ) : (
+            <>
+              <Link to="/login">
+                <Button variant="ghost" size="sm">Log in</Button>
+              </Link>
+              <Link to="/signup">
+                <Button size="sm">Get Started</Button>
+              </Link>
+            </>
+          )}
         </div>
 
-        {/* Mobile toggle */}
         <div className="flex items-center gap-2 md:hidden">
           <ThemeToggle />
           <Button variant="ghost" size="icon" onClick={() => setOpen(!open)}>
@@ -71,7 +76,6 @@ export const Navbar = () => {
         </div>
       </div>
 
-      {/* Mobile menu */}
       {open && (
         <div className="border-t border-border bg-background p-4 md:hidden">
           <div className="flex flex-col gap-3">
@@ -85,12 +89,20 @@ export const Navbar = () => {
               </button>
             ))}
             <div className="flex gap-2 pt-2">
-              <Link to="/login" className="flex-1" onClick={() => setOpen(false)}>
-                <Button variant="outline" className="w-full" size="sm">Log in</Button>
-              </Link>
-              <Link to="/signup" className="flex-1" onClick={() => setOpen(false)}>
-                <Button className="w-full" size="sm">Get Started</Button>
-              </Link>
+              {user ? (
+                <Link to="/dashboard" className="flex-1" onClick={() => setOpen(false)}>
+                  <Button className="w-full" size="sm">Dashboard</Button>
+                </Link>
+              ) : (
+                <>
+                  <Link to="/login" className="flex-1" onClick={() => setOpen(false)}>
+                    <Button variant="outline" className="w-full" size="sm">Log in</Button>
+                  </Link>
+                  <Link to="/signup" className="flex-1" onClick={() => setOpen(false)}>
+                    <Button className="w-full" size="sm">Get Started</Button>
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>

@@ -4,6 +4,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { lazy, Suspense } from "react";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ProtectedRoute, AdminRoute } from "@/components/ProtectedRoute";
 
 // Layouts
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -20,6 +22,7 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Profile = lazy(() => import("./pages/Profile"));
+const Billing = lazy(() => import("./pages/Billing"));
 
 // AI Tools
 const ClothesChanger = lazy(() => import("./pages/tools/ClothesChanger"));
@@ -32,6 +35,7 @@ const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const UserManagement = lazy(() => import("./pages/admin/UserManagement"));
 const PlanManagement = lazy(() => import("./pages/admin/PlanManagement"));
 const AISettings = lazy(() => import("./pages/admin/AISettings"));
+const StripeSettings = lazy(() => import("./pages/admin/StripeSettings"));
 const ContentManagement = lazy(() => import("./pages/admin/ContentManagement"));
 const Analytics = lazy(() => import("./pages/admin/Analytics"));
 
@@ -49,39 +53,43 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Suspense fallback={<Loading />}>
-          <Routes>
-            {/* Public */}
-            <Route path="/" element={<Index />} />
-            <Route path="/pricing" element={<Pricing />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
+        <AuthProvider>
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              {/* Public */}
+              <Route path="/" element={<Index />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
 
-            {/* Dashboard (user) */}
-            <Route element={<DashboardLayout />}>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/profile" element={<Profile />} />
-              <Route path="/tools/clothes-changer" element={<ClothesChanger />} />
-              <Route path="/tools/outfit-generator" element={<OutfitGenerator />} />
-              <Route path="/tools/background-changer" element={<BackgroundChanger />} />
-              <Route path="/tools/fashion-photoshoot" element={<FashionPhotoshoot />} />
-            </Route>
+              {/* Dashboard (user) - Protected */}
+              <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/billing" element={<Billing />} />
+                <Route path="/tools/clothes-changer" element={<ClothesChanger />} />
+                <Route path="/tools/outfit-generator" element={<OutfitGenerator />} />
+                <Route path="/tools/background-changer" element={<BackgroundChanger />} />
+                <Route path="/tools/fashion-photoshoot" element={<FashionPhotoshoot />} />
+              </Route>
 
-            {/* Admin */}
-            <Route element={<AdminLayout />}>
-              <Route path="/admin" element={<AdminDashboard />} />
-              <Route path="/admin/users" element={<UserManagement />} />
-              <Route path="/admin/plans" element={<PlanManagement />} />
-              <Route path="/admin/ai-settings" element={<AISettings />} />
-              <Route path="/admin/content" element={<ContentManagement />} />
-              <Route path="/admin/analytics" element={<Analytics />} />
-            </Route>
+              {/* Admin - Protected with admin role */}
+              <Route element={<AdminRoute><AdminLayout /></AdminRoute>}>
+                <Route path="/admin" element={<AdminDashboard />} />
+                <Route path="/admin/users" element={<UserManagement />} />
+                <Route path="/admin/plans" element={<PlanManagement />} />
+                <Route path="/admin/stripe" element={<StripeSettings />} />
+                <Route path="/admin/ai-settings" element={<AISettings />} />
+                <Route path="/admin/content" element={<ContentManagement />} />
+                <Route path="/admin/analytics" element={<Analytics />} />
+              </Route>
 
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
