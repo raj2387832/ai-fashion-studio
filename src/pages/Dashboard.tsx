@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Shirt, Palette, Image, Camera, TrendingUp, Zap, Download } from "lucide-react";
+import { toast } from "sonner";
 import { Link } from "react-router-dom";
 
 const tools = [
