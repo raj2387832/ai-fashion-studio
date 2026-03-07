@@ -6,6 +6,7 @@ import { Image as ImageIcon, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
+import { aiGenerate } from "@/lib/ai-generate";
 
 const backgrounds = [
   { id: "studio", label: "Studio", color: "bg-muted" },
@@ -22,15 +23,23 @@ const BackgroundChanger = () => {
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!image) { toast.error("Please upload a photo first"); return; }
     if (!selectedBg) { toast.error("Please select a background"); return; }
     setGenerating(true);
-    setTimeout(() => {
-      setResult(image);
-      setGenerating(false);
+    try {
+      const images = await aiGenerate({
+        tool: "background-changer",
+        imageBase64: image,
+        options: { background: backgrounds.find(b => b.id === selectedBg)?.label || selectedBg },
+      });
+      setResult(images[0] || image);
       toast.success("Background changed!");
-    }, 3000);
+    } catch (e: any) {
+      toast.error(e.message || "Generation failed");
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (

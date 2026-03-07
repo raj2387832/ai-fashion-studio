@@ -5,21 +5,38 @@ import { ImageUploader } from "@/components/tools/ImageUploader";
 import { Palette, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { downloadImage } from "@/lib/download";
+import { aiGenerate } from "@/lib/ai-generate";
 
 const OutfitGenerator = () => {
   const [image, setImage] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [results, setResults] = useState<string[]>([]);
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!image) { toast.error("Please upload a photo first"); return; }
     setGenerating(true);
-    setTimeout(() => {
-      // Mock: use the same image for demo purposes
-      setResults(Array(6).fill(image));
+    try {
+      // Generate multiple variations by calling the API multiple times
+      const allImages: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const images = await aiGenerate({
+          tool: "outfit-generator",
+          imageBase64: image,
+          options: { variation: String(i + 1) },
+        });
+        allImages.push(...images);
+      }
+      setResults(allImages.length > 0 ? allImages : []);
+      if (allImages.length > 0) {
+        toast.success(`${allImages.length} outfit variation(s) generated!`);
+      } else {
+        toast.error("No images were generated. Please try again.");
+      }
+    } catch (e: any) {
+      toast.error(e.message || "Generation failed");
+    } finally {
       setGenerating(false);
-      toast.success("6 outfit variations generated!");
-    }, 4000);
+    }
   };
 
   return (
@@ -49,7 +66,7 @@ const OutfitGenerator = () => {
           </Card>
 
           <Button onClick={handleGenerate} className="w-full gap-2" size="lg" disabled={generating}>
-            {generating ? <><Loader2 className="h-4 w-4 animate-spin" />Generating 6 outfits...</> : <><Sparkles className="h-4 w-4" />Generate Outfits</>}
+            {generating ? <><Loader2 className="h-4 w-4 animate-spin" />Generating outfits...</> : <><Sparkles className="h-4 w-4" />Generate Outfits</>}
           </Button>
         </div>
 
@@ -57,7 +74,7 @@ const OutfitGenerator = () => {
           <h2 className="mb-4 font-serif text-xl font-semibold text-foreground">Generated Outfits</h2>
           {generating ? (
             <div className="grid grid-cols-3 gap-3">
-              {Array(6).fill(0).map((_, i) => (
+              {Array(3).fill(0).map((_, i) => (
                 <div key={i} className="aspect-[3/4] rounded-xl bg-muted animate-pulse" />
               ))}
             </div>
