@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Shirt, Palette, Image, Camera, TrendingUp, Zap, Download } from "lucide-react";
+import { toast } from "sonner";
 import { Link } from "react-router-dom";
 
 const tools = [
@@ -104,7 +105,7 @@ const Dashboard = () => (
                   <p className="text-xs text-muted-foreground">{item.date}</p>
                 </div>
               </div>
-              <Button variant="ghost" size="sm">
+              <Button variant="ghost" size="sm" onClick={() => toast.info("No image to download yet — generate one first!")}>
                 <Download className="h-4 w-4" />
               </Button>
             </div>

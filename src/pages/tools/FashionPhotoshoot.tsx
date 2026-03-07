@@ -5,6 +5,7 @@ import { ImageUploader } from "@/components/tools/ImageUploader";
 import { Camera, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { downloadImage } from "@/lib/download";
 
 const styles = [
   { id: "editorial", label: "Editorial" },
@@ -93,7 +94,7 @@ const FashionPhotoshoot = () => {
                 <div key={i} className="group relative overflow-hidden rounded-xl border border-border">
                   <img src={img} alt={`Shot ${i + 1}`} className="aspect-[3/4] w-full object-cover" />
                   <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-foreground/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-3">
-                    <Button size="sm" variant="secondary" className="gap-1"><Download className="h-3 w-3" />Download</Button>
+                    <Button size="sm" variant="secondary" className="gap-1" onClick={() => { downloadImage(img, `photoshoot-${i + 1}.png`); toast.success("Download started!"); }}><Download className="h-3 w-3" />Download</Button>
                   </div>
                 </div>
               ))}

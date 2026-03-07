@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ImageUploader } from "@/components/tools/ImageUploader";
 import { Palette, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { downloadImage } from "@/lib/download";
 
 const OutfitGenerator = () => {
   const [image, setImage] = useState<string | null>(null);
@@ -66,7 +67,7 @@ const OutfitGenerator = () => {
                 <div key={i} className="group relative overflow-hidden rounded-xl border border-border">
                   <img src={img} alt={`Outfit ${i + 1}`} className="aspect-[3/4] w-full object-cover" />
                   <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-foreground/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-3">
-                    <Button size="sm" variant="secondary" className="gap-1">
+                    <Button size="sm" variant="secondary" className="gap-1" onClick={() => { downloadImage(img, `outfit-${i + 1}.png`); toast.success("Download started!"); }}>
                       <Download className="h-3 w-3" /> Download
                     </Button>
                   </div>

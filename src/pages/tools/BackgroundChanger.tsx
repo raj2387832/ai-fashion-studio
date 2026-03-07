@@ -5,6 +5,7 @@ import { ImageUploader } from "@/components/tools/ImageUploader";
 import { Image as ImageIcon, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { downloadImage } from "@/lib/download";
 
 const backgrounds = [
   { id: "studio", label: "Studio", color: "bg-muted" },
@@ -96,7 +97,7 @@ const BackgroundChanger = () => {
             ) : result ? (
               <div className="space-y-4">
                 <img src={result} alt="Result" className="w-full aspect-[3/4] rounded-xl object-cover border border-border" />
-                <Button variant="outline" className="w-full gap-2"><Download className="h-4 w-4" />Download</Button>
+                <Button variant="outline" className="w-full gap-2" onClick={() => { downloadImage(result!, "background-result.png"); toast.success("Download started!"); }}><Download className="h-4 w-4" />Download</Button>
               </div>
             ) : (
               <div className="flex aspect-[3/4] items-center justify-center rounded-xl border-2 border-dashed border-border">

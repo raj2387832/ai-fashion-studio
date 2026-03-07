@@ -5,6 +5,7 @@ import { ImageUploader } from "@/components/tools/ImageUploader";
 import { Shirt, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { downloadImage } from "@/lib/download";
 
 const clothingTypes = [
   { id: "tshirt", label: "T-Shirt", emoji: "👕" },
@@ -121,7 +122,7 @@ const ClothesChanger = () => {
                 <div className="rounded-xl border border-border overflow-hidden">
                   <img src={result} alt="Generated result" className="w-full aspect-[3/4] object-cover" />
                 </div>
-                <Button variant="outline" className="w-full gap-2">
+                <Button variant="outline" className="w-full gap-2" onClick={() => { downloadImage(result!, "clothes-changer-result.png"); toast.success("Download started!"); }}>
                   <Download className="h-4 w-4" />
                   Download HD Result
                 </Button>
