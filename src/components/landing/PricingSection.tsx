@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Check } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 
 const plans = [
   {
@@ -42,7 +42,7 @@ const plans = [
 ];
 
 export const PricingSection = () => (
-  <section id="pricing" className="py-16 lg:py-24">
+  <section id="pricing" className="py-20 lg:py-28">
     <div className="container mx-auto px-4">
       <motion.div
         className="mx-auto max-w-2xl text-center"
@@ -50,22 +50,25 @@ export const PricingSection = () => (
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
       >
-        <h2 className="font-serif text-3xl font-bold text-foreground sm:text-4xl">
+        <span className="mb-4 inline-block rounded-full bg-accent/10 px-4 py-1.5 text-sm font-medium text-accent">
+          Pricing
+        </span>
+        <h2 className="font-serif text-3xl font-bold text-foreground sm:text-4xl lg:text-5xl">
           Simple, Transparent Pricing
         </h2>
-        <p className="mt-4 text-muted-foreground">
+        <p className="mt-4 text-lg text-muted-foreground">
           Start free, upgrade when you need more. No hidden fees.
         </p>
       </motion.div>
 
-      <div className="mt-12 grid gap-6 md:grid-cols-3">
+      <div className="mt-14 grid gap-6 md:grid-cols-3 items-start">
         {plans.map((plan, i) => (
           <motion.div
             key={plan.name}
-            className={`relative rounded-2xl border p-6 ${
+            className={`relative rounded-2xl border p-7 transition-all duration-300 ${
               plan.popular
-                ? "border-primary bg-card shadow-xl scale-[1.02]"
-                : "border-border bg-card"
+                ? "border-primary bg-card shadow-2xl shadow-primary/10 ring-1 ring-primary/20 md:-mt-4 md:mb-4"
+                : "border-border bg-card hover:border-primary/20 hover:shadow-lg"
             }`}
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -73,26 +76,34 @@ export const PricingSection = () => (
             transition={{ delay: i * 0.1 }}
           >
             {plan.popular && (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-4 py-1 text-xs font-semibold text-primary-foreground">
+              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-primary px-4 py-1 text-xs font-bold text-primary-foreground shadow-lg shadow-primary/25">
+                <Sparkles className="h-3 w-3" />
                 Most Popular
               </div>
             )}
             <h3 className="font-serif text-2xl font-bold text-foreground">{plan.name}</h3>
-            <div className="mt-3 flex items-baseline gap-1">
-              <span className="text-4xl font-bold text-foreground">{plan.price}</span>
+            <div className="mt-4 flex items-baseline gap-1">
+              <span className="text-5xl font-bold tracking-tight text-foreground">{plan.price}</span>
               <span className="text-muted-foreground">{plan.period}</span>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">{plan.description}</p>
-            <ul className="mt-6 space-y-3">
+            
+            <ul className="mt-7 space-y-3">
               {plan.features.map((f) => (
-                <li key={f} className="flex items-center gap-2 text-sm text-foreground">
-                  <Check className="h-4 w-4 text-primary" />
+                <li key={f} className="flex items-center gap-3 text-sm text-foreground">
+                  <div className={`flex h-5 w-5 items-center justify-center rounded-full ${plan.popular ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
+                    <Check className="h-3 w-3" />
+                  </div>
                   {f}
                 </li>
               ))}
             </ul>
-            <Link to="/signup" className="mt-6 block">
-              <Button className="w-full" variant={plan.popular ? "default" : "outline"}>
+            
+            <Link to="/signup" className="mt-8 block">
+              <Button 
+                className={`w-full h-11 ${plan.popular ? "shadow-lg shadow-primary/25" : ""}`}
+                variant={plan.popular ? "default" : "outline"}
+              >
                 {plan.cta}
               </Button>
             </Link>

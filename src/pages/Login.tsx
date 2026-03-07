@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Sparkles, Eye, EyeOff } from "lucide-react";
+import { Sparkles, Eye, EyeOff, Shirt, Palette, Camera } from "lucide-react";
 import { toast } from "sonner";
 
 const Login = () => {
@@ -15,83 +15,107 @@ const Login = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      toast.error("Please fill in all fields");
-      return;
-    }
+    if (!email || !password) { toast.error("Please fill in all fields"); return; }
     setLoading(true);
-    // TODO: Supabase auth
-    setTimeout(() => {
-      toast.success("Welcome back!");
-      setLoading(false);
-    }, 1000);
+    setTimeout(() => { toast.success("Welcome back!"); setLoading(false); }, 1000);
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute top-1/3 left-1/4 h-72 w-72 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute bottom-1/3 right-1/4 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
-      </div>
+    <div className="flex min-h-screen">
+      {/* Left branding panel */}
+      <div className="relative hidden w-1/2 overflow-hidden bg-gradient-to-br from-primary via-primary/90 to-accent lg:flex lg:flex-col lg:justify-between">
+        <div className="absolute inset-0">
+          <div className="absolute top-20 left-20 h-64 w-64 rounded-full bg-primary-foreground/5 blur-3xl" />
+          <div className="absolute bottom-40 right-10 h-80 w-80 rounded-full bg-accent/20 blur-3xl" />
+        </div>
 
-      <Card className="w-full max-w-md border-border">
-        <CardHeader className="text-center">
-          <Link to="/" className="mx-auto mb-4 flex items-center gap-2 font-serif text-xl font-bold text-foreground">
-            <Sparkles className="h-6 w-6 text-primary" />
+        <div className="relative z-10 flex flex-col justify-between h-full p-12">
+          <Link to="/" className="flex items-center gap-2 font-serif text-xl font-bold text-primary-foreground">
+            <Sparkles className="h-6 w-6" />
             AI Fashion Studio
           </Link>
-          <CardTitle className="font-serif text-2xl">Welcome Back</CardTitle>
-          <CardDescription>Sign in to your account to continue</CardDescription>
-        </CardHeader>
 
-        <form onSubmit={handleLogin}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <div className="space-y-8">
+            <h2 className="font-serif text-4xl font-bold leading-tight text-primary-foreground">
+              Your AI-powered fashion transformation starts here
+            </h2>
+            <div className="space-y-4">
+              {[
+                { icon: Shirt, text: "Change clothing styles instantly" },
+                { icon: Palette, text: "Generate unique outfit variations" },
+                { icon: Camera, text: "Create professional photoshoots" },
+              ].map((item) => (
+                <div key={item.text} className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/15">
+                    <item.icon className="h-5 w-5 text-primary-foreground" />
+                  </div>
+                  <span className="text-sm font-medium text-primary-foreground/90">{item.text}</span>
+                </div>
+              ))}
             </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link to="/forgot-password" className="text-xs text-primary hover:underline">Forgot password?</Link>
-              </div>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" onClick={() => setShowPassword(!showPassword)}>
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </Button>
-              </div>
-            </div>
+          </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Signing in..." : "Sign In"}
-            </Button>
-
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
-              <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-2 text-muted-foreground">or</span></div>
-            </div>
-
-            <Button type="button" variant="outline" className="w-full gap-2">
-              <svg className="h-4 w-4" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
-              Continue with Google
-            </Button>
-          </CardContent>
-        </form>
-
-        <CardFooter className="justify-center">
-          <p className="text-sm text-muted-foreground">
-            Don't have an account?{" "}
-            <Link to="/signup" className="font-medium text-primary hover:underline">Sign up</Link>
+          <p className="text-sm text-primary-foreground/60">
+            Trusted by 10,000+ fashion creators worldwide
           </p>
-        </CardFooter>
-      </Card>
+        </div>
+      </div>
+
+      {/* Right form panel */}
+      <div className="flex flex-1 items-center justify-center bg-background px-6">
+        <Card className="w-full max-w-md border-0 shadow-none bg-transparent">
+          <CardHeader className="text-center lg:text-left">
+            <Link to="/" className="mx-auto mb-6 flex items-center gap-2 font-serif text-xl font-bold text-foreground lg:hidden">
+              <Sparkles className="h-6 w-6 text-primary" />
+              AI Fashion Studio
+            </Link>
+            <CardTitle className="font-serif text-3xl">Welcome Back</CardTitle>
+            <CardDescription className="text-base">Sign in to your account to continue</CardDescription>
+          </CardHeader>
+
+          <form onSubmit={handleLogin}>
+            <CardContent className="space-y-5">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" />
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <Link to="/forgot-password" className="text-xs font-medium text-primary hover:underline">Forgot password?</Link>
+                </div>
+                <div className="relative">
+                  <Input id="password" type={showPassword ? "text" : "password"} placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-10" />
+                  <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => setShowPassword(!showPassword)}>
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                </div>
+              </div>
+
+              <Button type="submit" className="w-full h-11 shadow-lg shadow-primary/20" disabled={loading}>
+                {loading ? "Signing in..." : "Sign In"}
+              </Button>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
+                <div className="relative flex justify-center text-xs uppercase"><span className="bg-background px-3 text-muted-foreground">or continue with</span></div>
+              </div>
+
+              <Button type="button" variant="outline" className="w-full h-11 gap-2">
+                <svg className="h-4 w-4" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+                Google
+              </Button>
+            </CardContent>
+          </form>
+
+          <CardFooter className="justify-center lg:justify-start">
+            <p className="text-sm text-muted-foreground">
+              Don't have an account?{" "}
+              <Link to="/signup" className="font-semibold text-primary hover:underline">Sign up</Link>
+            </p>
+          </CardFooter>
+        </Card>
+      </div>
     </div>
   );
 };
