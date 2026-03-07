@@ -8,14 +8,14 @@ const footerLinks = {
     { label: "AI Tools", href: "/dashboard" },
   ],
   Company: [
-    { label: "About", href: "#" },
-    { label: "Blog", href: "#" },
-    { label: "Contact", href: "#" },
+    { label: "About", href: "/" },
+    { label: "Blog", href: "/" },
+    { label: "Contact", href: "/" },
   ],
   Legal: [
-    { label: "Privacy Policy", href: "#" },
-    { label: "Terms of Service", href: "#" },
-    { label: "Refund Policy", href: "#" },
+    { label: "Privacy Policy", href: "/" },
+    { label: "Terms of Service", href: "/" },
+    { label: "Refund Policy", href: "/" },
   ],
 };
 
@@ -38,9 +38,15 @@ export const Footer = () => (
             <ul className="space-y-3">
               {links.map((link) => (
                 <li key={link.label}>
-                  <Link to={link.href} className="text-sm text-muted-foreground transition-colors hover:text-primary">
-                    {link.label}
-                  </Link>
+                  {link.href.includes("#") ? (
+                    <a href={link.href} className="text-sm text-muted-foreground transition-colors hover:text-primary">
+                      {link.label}
+                    </a>
+                  ) : (
+                    <Link to={link.href} className="text-sm text-muted-foreground transition-colors hover:text-primary">
+                      {link.label}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -53,7 +59,7 @@ export const Footer = () => (
         </p>
         <div className="flex gap-6">
           {["Twitter", "Instagram", "LinkedIn"].map((s) => (
-            <a key={s} href="#" className="text-sm text-muted-foreground transition-colors hover:text-primary">{s}</a>
+            <span key={s} className="text-sm text-muted-foreground cursor-default">{s}</span>
           ))}
         </div>
       </div>

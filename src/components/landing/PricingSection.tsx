@@ -11,6 +11,7 @@ const plans = [
     description: "Try AI fashion tools with limited generations.",
     features: ["5 generations/month", "All AI tools", "Standard quality", "Community support"],
     cta: "Get Started",
+    ctaLink: "/signup",
     popular: false,
   },
   {
@@ -20,6 +21,7 @@ const plans = [
     description: "For regular users who need more generations.",
     features: ["50 generations/month", "All AI tools", "High quality output", "Priority support", "Download in HD"],
     cta: "Subscribe Now",
+    ctaLink: "/signup",
     popular: true,
   },
   {
@@ -37,6 +39,7 @@ const plans = [
       "Custom styles",
     ],
     cta: "Go Pro",
+    ctaLink: "/signup",
     popular: false,
   },
 ];
@@ -99,7 +102,7 @@ export const PricingSection = () => (
               ))}
             </ul>
             
-            <Link to="/signup" className="mt-8 block">
+            <Link to={plan.ctaLink} className="mt-8 block">
               <Button 
                 className={`w-full h-11 ${plan.popular ? "shadow-lg shadow-primary/25" : ""}`}
                 variant={plan.popular ? "default" : "outline"}

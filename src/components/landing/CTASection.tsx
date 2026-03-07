@@ -12,7 +12,6 @@ export const CTASection = () => (
         whileInView={{ opacity: 1, scale: 1 }}
         viewport={{ once: true }}
       >
-        {/* Decorative circles */}
         <div className="absolute -top-20 -right-20 h-60 w-60 rounded-full bg-primary-foreground/10 blur-xl" />
         <div className="absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-primary-foreground/10 blur-xl" />
 
