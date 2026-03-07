@@ -5,6 +5,7 @@ import { ImageUploader } from "@/components/tools/ImageUploader";
 import { Camera, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { downloadImage } from "@/lib/download";
 
 const styles = [
   { id: "editorial", label: "Editorial" },
