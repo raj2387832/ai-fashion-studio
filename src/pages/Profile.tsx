@@ -1,15 +1,40 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { User, Key, Shield } from "lucide-react";
 
 const Profile = () => {
   const [name, setName] = useState("John Doe");
   const [email] = useState("john@example.com");
+  const [avatar, setAvatar] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setAvatar(ev.target?.result as string);
+      toast.success("Avatar updated!");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePasswordUpdate = () => {
+    if (!currentPassword) { toast.error("Please enter your current password"); return; }
+    if (newPassword.length < 6) { toast.error("New password must be at least 6 characters"); return; }
+    if (newPassword !== confirmPassword) { toast.error("Passwords don't match"); return; }
+    toast.success("Password updated!");
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+  };
 
   return (
     <div className="space-y-8">
@@ -18,7 +43,6 @@ const Profile = () => {
         <p className="mt-1 text-muted-foreground">Manage your account and preferences.</p>
       </div>
 
-      {/* Personal Info */}
       <Card className="border-border">
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -28,10 +52,11 @@ const Profile = () => {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 font-serif text-2xl font-bold text-primary">
-              J
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 font-serif text-2xl font-bold text-primary overflow-hidden">
+              {avatar ? <img src={avatar} alt="Avatar" className="h-full w-full object-cover" /> : name.charAt(0)}
             </div>
-            <Button variant="outline" size="sm">Change Avatar</Button>
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
+            <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>Change Avatar</Button>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
@@ -47,7 +72,6 @@ const Profile = () => {
         </CardContent>
       </Card>
 
-      {/* Change Password */}
       <Card className="border-border">
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -58,23 +82,22 @@ const Profile = () => {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label>Current Password</Label>
-            <Input type="password" placeholder="••••••••" />
+            <Input type="password" placeholder="••••••••" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>New Password</Label>
-              <Input type="password" placeholder="Min 6 characters" />
+              <Input type="password" placeholder="Min 6 characters" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>Confirm New Password</Label>
-              <Input type="password" placeholder="Confirm" />
+              <Input type="password" placeholder="Confirm" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
             </div>
           </div>
-          <Button onClick={() => toast.success("Password updated!")}>Update Password</Button>
+          <Button onClick={handlePasswordUpdate}>Update Password</Button>
         </CardContent>
       </Card>
 
-      {/* API Keys */}
       <Card className="border-border">
         <CardHeader>
           <div className="flex items-center gap-2">

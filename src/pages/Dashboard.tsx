@@ -104,7 +104,7 @@ const Dashboard = () => (
                   <p className="text-xs text-muted-foreground">{item.date}</p>
                 </div>
               </div>
-              <Button variant="ghost" size="sm">
+              <Button variant="ghost" size="sm" onClick={() => toast.info("No image to download yet — generate one first!")}>
                 <Download className="h-4 w-4" />
               </Button>
             </div>

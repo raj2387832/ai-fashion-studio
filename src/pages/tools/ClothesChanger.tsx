@@ -122,7 +122,7 @@ const ClothesChanger = () => {
                 <div className="rounded-xl border border-border overflow-hidden">
                   <img src={result} alt="Generated result" className="w-full aspect-[3/4] object-cover" />
                 </div>
-                <Button variant="outline" className="w-full gap-2">
+                <Button variant="outline" className="w-full gap-2" onClick={() => { downloadImage(result!, "clothes-changer-result.png"); toast.success("Download started!"); }}>
                   <Download className="h-4 w-4" />
                   Download HD Result
                 </Button>
