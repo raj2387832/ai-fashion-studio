@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,23 +6,28 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 const ResetPassword = () => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { updatePassword } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) { toast.error("Password must be at least 6 characters"); return; }
     if (password !== confirmPassword) { toast.error("Passwords don't match"); return; }
     setLoading(true);
-    setTimeout(() => {
+    const { error } = await updatePassword(password);
+    setLoading(false);
+    if (error) {
+      toast.error(error.message);
+    } else {
       toast.success("Password updated! You can now sign in.");
-      setLoading(false);
       navigate("/login");
-    }, 1000);
+    }
   };
 
   return (
@@ -46,9 +51,7 @@ const ResetPassword = () => {
               <Label htmlFor="confirm">Confirm Password</Label>
               <Input id="confirm" type="password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="h-11" />
             </div>
-            <Button type="submit" className="w-full h-11" disabled={loading}>
-              {loading ? "Updating..." : "Update Password"}
-            </Button>
+            <Button type="submit" className="w-full h-11" disabled={loading}>{loading ? "Updating..." : "Update Password"}</Button>
           </CardContent>
         </form>
       </Card>
