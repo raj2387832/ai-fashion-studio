@@ -40,6 +40,7 @@ const AISettings = lazy(() => import("./pages/admin/AISettings"));
 const StripeSettings = lazy(() => import("./pages/admin/StripeSettings"));
 const ContentManagement = lazy(() => import("./pages/admin/ContentManagement"));
 const Analytics = lazy(() => import("./pages/admin/Analytics"));
+const WatermarkSettings = lazy(() => import("./pages/admin/WatermarkSettings"));
 
 const queryClient = new QueryClient();
 
