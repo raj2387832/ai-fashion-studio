@@ -73,6 +73,7 @@ const App = () => (
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/billing" element={<Billing />} />
+                <Route path="/history" element={<GenerationHistory />} />
                 <Route path="/tools/clothes-changer" element={<ClothesChanger />} />
                 <Route path="/tools/outfit-generator" element={<OutfitGenerator />} />
                 <Route path="/tools/background-changer" element={<BackgroundChanger />} />
