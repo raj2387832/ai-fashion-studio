@@ -150,11 +150,11 @@ const BackgroundChanger = () => {
                 <div className="grid grid-cols-3 gap-2">
                   {fallbackBackgrounds.map(bg => (
                     <button key={bg.id} onClick={() => setSelectedBg(bg.id)}
-                      className={cn("flex flex-col items-center gap-1 rounded-lg border p-3 transition-all",
+                      className={cn("flex flex-col items-center gap-1 rounded-lg border p-2 transition-all overflow-hidden",
                         selectedBg === bg.id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
                       )}>
-                      <div className="h-12 w-full rounded-md bg-muted flex items-center justify-center text-2xl">{bg.emoji}</div>
-                      <span className="text-xs font-medium text-foreground">{bg.label}</span>
+                      <img src={bg.image} alt={bg.label} className="w-full aspect-square rounded object-cover" />
+                      <span className="text-xs font-medium text-foreground truncate w-full text-center">{bg.label}</span>
                     </button>
                   ))}
                 </div>
