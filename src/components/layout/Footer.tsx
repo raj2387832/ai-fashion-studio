@@ -20,21 +20,26 @@ const footerLinks = {
 };
 
 export const Footer = () => (
-  <footer className="border-t border-border bg-card/50">
-    <div className="container mx-auto px-4 py-14">
-      <div className="grid gap-10 md:grid-cols-4">
+  <footer className="relative border-t border-border">
+    <div className="absolute inset-0 bg-card/50" />
+    <div className="container mx-auto px-4 py-16 relative">
+      <div className="grid gap-12 md:grid-cols-4">
         <div className="md:col-span-1">
-          <Link to="/" className="flex items-center gap-2 font-serif text-lg font-bold text-foreground">
-            <Sparkles className="h-5 w-5 text-primary" />
-            AI Fashion Studio
+          <Link to="/" className="flex items-center gap-2.5 group">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 group-hover:bg-primary/20 transition-colors">
+              <Sparkles className="h-5 w-5 text-primary" />
+            </div>
+            <span className="font-serif text-lg font-bold text-foreground">
+              AI Fashion <span className="text-primary">Studio</span>
+            </span>
           </Link>
-          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-5 text-sm leading-relaxed text-muted-foreground max-w-xs">
             Transform your fashion photos with AI-powered styling tools. Upload, style, download — it's that easy.
           </p>
         </div>
         {Object.entries(footerLinks).map(([title, links]) => (
           <div key={title}>
-            <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-foreground">{title}</h4>
+            <h4 className="editorial-label mb-5">{title}</h4>
             <ul className="space-y-3">
               {links.map((link) => (
                 <li key={link.label}>
@@ -53,13 +58,13 @@ export const Footer = () => (
           </div>
         ))}
       </div>
-      <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 sm:flex-row">
-        <p className="text-sm text-muted-foreground">
+      <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 sm:flex-row">
+        <p className="text-sm text-muted-foreground font-display tracking-wide">
           © {new Date().getFullYear()} AI Fashion Studio. All rights reserved.
         </p>
         <div className="flex gap-6">
           {["Twitter", "Instagram", "LinkedIn"].map((s) => (
-            <span key={s} className="text-sm text-muted-foreground cursor-default">{s}</span>
+            <span key={s} className="text-sm text-muted-foreground hover:text-primary transition-colors cursor-pointer font-display tracking-wide">{s}</span>
           ))}
         </div>
       </div>
