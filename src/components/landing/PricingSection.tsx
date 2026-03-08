@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Check, Sparkles } from "lucide-react";
+import { Check, Sparkles, Crown, Gem } from "lucide-react";
 
 const plans = [
   {
@@ -13,6 +13,7 @@ const plans = [
     cta: "Get Started",
     ctaLink: "/signup",
     popular: false,
+    icon: Sparkles,
   },
   {
     name: "Basic",
@@ -23,6 +24,7 @@ const plans = [
     cta: "Subscribe Now",
     ctaLink: "/signup",
     popular: true,
+    icon: Crown,
   },
   {
     name: "Pro",
@@ -41,60 +43,75 @@ const plans = [
     cta: "Go Pro",
     ctaLink: "/signup",
     popular: false,
+    icon: Gem,
   },
 ];
 
 export const PricingSection = () => (
-  <section id="pricing" className="py-20 lg:py-28">
-    <div className="container mx-auto px-4">
+  <section id="pricing" className="relative py-24 lg:py-36 overflow-hidden">
+    <div className="absolute top-20 left-[20%] h-[400px] w-[400px] rounded-full bg-primary/5 blur-[120px]" />
+    <div className="absolute bottom-20 right-[20%] h-[400px] w-[400px] rounded-full bg-accent/5 blur-[120px]" />
+
+    <div className="container mx-auto px-4 relative">
       <motion.div
-        className="mx-auto max-w-2xl text-center"
-        initial={{ opacity: 0, y: 20 }}
+        className="mx-auto max-w-3xl text-center mb-16"
+        initial={{ opacity: 0, y: 30 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
       >
-        <span className="mb-4 inline-block rounded-full bg-accent/10 px-4 py-1.5 text-sm font-medium text-accent">
-          Pricing
+        <span className="editorial-label mb-6 inline-block">
+          — Pricing —
         </span>
-        <h2 className="font-serif text-3xl font-bold text-foreground sm:text-4xl lg:text-5xl">
-          Simple, Transparent Pricing
+        <h2 className="font-serif text-4xl font-bold text-foreground sm:text-5xl lg:text-6xl">
+          Simple, <span className="gradient-text">Transparent</span> Pricing
         </h2>
-        <p className="mt-4 text-lg text-muted-foreground">
+        <p className="mt-6 text-lg text-muted-foreground">
           Start free, upgrade when you need more. No hidden fees.
         </p>
       </motion.div>
 
-      <div className="mt-14 grid gap-6 md:grid-cols-3 items-start">
+      <div className="grid gap-6 md:grid-cols-3 items-start max-w-5xl mx-auto">
         {plans.map((plan, i) => (
           <motion.div
             key={plan.name}
-            className={`relative rounded-2xl border p-7 transition-all duration-300 ${
+            className={`group relative rounded-2xl border p-8 transition-all duration-500 ${
               plan.popular
-                ? "border-primary bg-card shadow-2xl shadow-primary/10 ring-1 ring-primary/20 md:-mt-4 md:mb-4"
-                : "border-border bg-card hover:border-primary/20 hover:shadow-lg"
+                ? "border-primary/50 bg-card shadow-2xl shadow-primary/10 md:-mt-6 md:mb-6 premium-border"
+                : "border-border bg-card hover:border-primary/20"
             }`}
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: i * 0.1 }}
+            whileHover={{
+              y: plan.popular ? -8 : -4,
+              boxShadow: plan.popular
+                ? "0 30px 60px -15px hsl(var(--primary) / 0.15)"
+                : "0 20px 40px -15px hsl(var(--primary) / 0.08)"
+            }}
           >
             {plan.popular && (
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-primary px-4 py-1 text-xs font-bold text-primary-foreground shadow-lg shadow-primary/25">
-                <Sparkles className="h-3 w-3" />
+              <div className="absolute -top-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-accent px-5 py-1.5 text-xs font-display font-bold uppercase tracking-[0.15em] text-primary-foreground shadow-lg shadow-primary/25">
+                <Sparkles className="h-3.5 w-3.5" />
                 Most Popular
               </div>
             )}
+
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 mb-4">
+              <plan.icon className="h-5 w-5 text-primary" />
+            </div>
+
             <h3 className="font-serif text-2xl font-bold text-foreground">{plan.name}</h3>
             <div className="mt-4 flex items-baseline gap-1">
-              <span className="text-5xl font-bold tracking-tight text-foreground">{plan.price}</span>
-              <span className="text-muted-foreground">{plan.period}</span>
+              <span className="text-5xl font-bold tracking-tight text-foreground font-serif">{plan.price}</span>
+              <span className="text-muted-foreground font-display text-sm">{plan.period}</span>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">{plan.description}</p>
             
-            <ul className="mt-7 space-y-3">
+            <ul className="mt-8 space-y-3">
               {plan.features.map((f) => (
                 <li key={f} className="flex items-center gap-3 text-sm text-foreground">
-                  <div className={`flex h-5 w-5 items-center justify-center rounded-full ${plan.popular ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
+                  <div className={`flex h-5 w-5 items-center justify-center rounded-full ${plan.popular ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
                     <Check className="h-3 w-3" />
                   </div>
                   {f}
@@ -104,7 +121,7 @@ export const PricingSection = () => (
             
             <Link to={plan.ctaLink} className="mt-8 block">
               <Button 
-                className={`w-full h-11 ${plan.popular ? "shadow-lg shadow-primary/25" : ""}`}
+                className={`w-full h-12 rounded-xl font-semibold transition-all ${plan.popular ? "shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-[1.02]" : "hover:scale-[1.02]"}`}
                 variant={plan.popular ? "default" : "outline"}
               >
                 {plan.cta}

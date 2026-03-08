@@ -29,7 +29,7 @@ const faqs = [
   },
   {
     q: "What are the Fashion Photoshoot options?",
-    a: "The Fashion Photoshoot tool lets you choose a photoshoot style (Editorial, Glamour, Avant-Garde, etc.), a pose suggestion (Standing, Walking, Dramatic, etc.), and a lighting preset (Golden Hour, Studio Flash, Neon Glow, etc.) to create professional-quality fashion images.",
+    a: "The Fashion Photoshoot tool lets you choose a photoshoot style (Editorial, Glamour, Avant-Garde, etc.), a pose suggestion, and a lighting preset to create professional-quality fashion images.",
   },
   {
     q: "Can I cancel my subscription anytime?",
@@ -42,25 +42,30 @@ const faqs = [
 ];
 
 export const FAQ = () => (
-  <section className="py-20 lg:py-28 bg-card/50">
-    <div className="container mx-auto px-4">
+  <section className="relative py-24 lg:py-36 overflow-hidden">
+    <div className="absolute inset-0 bg-card/50" />
+    <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+
+    <div className="container mx-auto px-4 relative">
       <motion.div
-        className="mx-auto max-w-2xl text-center"
-        initial={{ opacity: 0, y: 20 }}
+        className="mx-auto max-w-3xl text-center mb-16"
+        initial={{ opacity: 0, y: 30 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
       >
-        <span className="mb-4 inline-block rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
-          FAQ
+        <span className="editorial-label mb-6 inline-block">
+          — FAQ —
         </span>
-        <h2 className="font-serif text-3xl font-bold text-foreground sm:text-4xl lg:text-5xl">
-          Frequently Asked Questions
+        <h2 className="font-serif text-4xl font-bold text-foreground sm:text-5xl lg:text-6xl">
+          Frequently Asked <span className="gradient-text">Questions</span>
         </h2>
-        <p className="mt-4 text-lg text-muted-foreground">Everything you need to know about AI Fashion Studio.</p>
+        <p className="mt-6 text-lg text-muted-foreground">
+          Everything you need to know about AI Fashion Studio.
+        </p>
       </motion.div>
 
       <motion.div
-        className="mx-auto mt-12 max-w-2xl"
+        className="mx-auto max-w-2xl"
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
@@ -71,9 +76,9 @@ export const FAQ = () => (
             <AccordionItem
               key={i}
               value={`faq-${i}`}
-              className="rounded-xl border border-border bg-background px-5 data-[state=open]:border-primary/20 data-[state=open]:shadow-sm transition-all"
+              className="rounded-2xl border border-border bg-background px-6 data-[state=open]:border-primary/20 data-[state=open]:shadow-lg data-[state=open]:shadow-primary/5 transition-all duration-300"
             >
-              <AccordionTrigger className="text-left text-sm font-semibold text-foreground hover:no-underline py-5">
+              <AccordionTrigger className="text-left text-sm font-semibold text-foreground hover:no-underline py-5 hover:text-primary transition-colors">
                 {faq.q}
               </AccordionTrigger>
               <AccordionContent className="text-sm leading-relaxed text-muted-foreground pb-5">

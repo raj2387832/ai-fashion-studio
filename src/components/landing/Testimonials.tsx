@@ -8,6 +8,7 @@ const testimonials = [
     text: "AI Fashion Studio has completely transformed my content creation. I can visualize outfit ideas in seconds instead of spending hours on photoshoots!",
     rating: 5,
     avatar: "SK",
+    gradient: "from-primary/20 to-accent/20",
   },
   {
     name: "Michael Torres",
@@ -15,6 +16,7 @@ const testimonials = [
     text: "The clothes changer tool saves me thousands on product photography. Absolutely game-changing for my online store.",
     rating: 5,
     avatar: "MT",
+    gradient: "from-accent/20 to-fashion-gold/20",
   },
   {
     name: "Priya Rajput",
@@ -22,51 +24,70 @@ const testimonials = [
     text: "I use the outfit generator to prototype ideas before production. It's like having an AI design assistant that never sleeps.",
     rating: 5,
     avatar: "PR",
+    gradient: "from-fashion-gold/20 to-primary/20",
   },
 ];
 
 export const Testimonials = () => (
-  <section className="py-20 lg:py-28 bg-card/50">
-    <div className="container mx-auto px-4">
+  <section className="relative py-24 lg:py-36 overflow-hidden">
+    <div className="absolute inset-0 bg-card/50" />
+    <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+
+    {/* Decorative element */}
+    <div className="absolute top-20 right-[10%] h-[300px] w-[300px] rounded-full bg-fashion-gold/5 blur-[100px]" />
+    <div className="absolute bottom-20 left-[10%] h-[300px] w-[300px] rounded-full bg-accent/5 blur-[100px]" />
+
+    <div className="container mx-auto px-4 relative">
       <motion.div
-        className="mx-auto max-w-2xl text-center"
-        initial={{ opacity: 0, y: 20 }}
+        className="mx-auto max-w-3xl text-center mb-16"
+        initial={{ opacity: 0, y: 30 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
       >
-        <span className="mb-4 inline-block rounded-full bg-fashion-gold/15 px-4 py-1.5 text-sm font-medium text-foreground">
-          ⭐ Testimonials
+        <span className="editorial-label mb-6 inline-block">
+          — What People Say —
         </span>
-        <h2 className="font-serif text-3xl font-bold text-foreground sm:text-4xl lg:text-5xl">
-          Loved by Creators
+        <h2 className="font-serif text-4xl font-bold text-foreground sm:text-5xl lg:text-6xl">
+          Loved by <span className="gradient-text">Creators</span>
         </h2>
-        <p className="mt-4 text-lg text-muted-foreground">See what our users are saying about AI Fashion Studio.</p>
+        <p className="mt-6 text-lg text-muted-foreground">
+          Join thousands of creators who trust AI Fashion Studio.
+        </p>
       </motion.div>
 
-      <div className="mt-14 grid gap-6 md:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-3">
         {testimonials.map((t, i) => (
           <motion.div
             key={t.name}
-            className="relative rounded-2xl border border-border bg-background p-7 transition-all hover:shadow-lg hover:shadow-primary/5"
-            initial={{ opacity: 0, y: 20 }}
+            className="group relative rounded-2xl border border-border bg-background p-8 transition-all duration-500 hover:border-primary/20 hover:-translate-y-2"
+            initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ delay: i * 0.1 }}
+            transition={{ delay: i * 0.12 }}
+            whileHover={{
+              boxShadow: "0 25px 50px -12px hsl(var(--primary) / 0.08)"
+            }}
           >
-            <Quote className="absolute top-6 right-6 h-8 w-8 text-muted/40" />
-            <div className="flex gap-0.5">
+            {/* Decorative quote */}
+            <div className="absolute top-6 right-6 h-12 w-12 rounded-xl bg-muted/50 flex items-center justify-center">
+              <Quote className="h-5 w-5 text-muted-foreground/30" />
+            </div>
+
+            <div className="flex gap-1 mb-6">
               {Array.from({ length: t.rating }).map((_, j) => (
                 <Star key={j} className="h-4 w-4 fill-fashion-gold text-fashion-gold" />
               ))}
             </div>
-            <p className="mt-5 text-sm leading-relaxed text-foreground">"{t.text}"</p>
-            <div className="mt-6 flex items-center gap-3 border-t border-border pt-5">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-primary/20 to-accent/20 font-serif text-sm font-bold text-primary">
+
+            <p className="text-sm leading-relaxed text-foreground/90 italic">"{t.text}"</p>
+
+            <div className="mt-8 flex items-center gap-4 border-t border-border pt-6">
+              <div className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${t.gradient} font-serif text-sm font-bold text-primary transition-transform group-hover:scale-110`}>
                 {t.avatar}
               </div>
               <div>
-                <p className="text-sm font-semibold text-foreground">{t.name}</p>
-                <p className="text-xs text-muted-foreground">{t.role}</p>
+                <p className="text-sm font-bold text-foreground">{t.name}</p>
+                <p className="text-xs text-muted-foreground font-display tracking-wide">{t.role}</p>
               </div>
             </div>
           </motion.div>
