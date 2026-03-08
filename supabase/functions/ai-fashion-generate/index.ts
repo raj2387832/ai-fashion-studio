@@ -40,18 +40,7 @@ serve(async (req) => {
         prompt = `You are a professional fashion photographer AI. Transform this casual photo into a professional ${options.style || "editorial"} fashion photoshoot image. Enhance the lighting, composition, and overall aesthetic to match a high-end fashion magazine look.`;
         break;
       case "object-remover":
-        prompt = `You are a professional photo retouching AI specializing in object removal / inpainting.
-
-TASK: I will give you TWO images:
-1. The ORIGINAL photo.
-2. A MASK image — it has a BLACK background with WHITE painted areas.
-
-INSTRUCTIONS:
-- ONLY erase and inpaint the regions that are WHITE in the mask. Everything that is BLACK in the mask must remain COMPLETELY UNCHANGED — pixel for pixel.
-- Fill the removed areas with a natural continuation of the surrounding background (textures, colors, patterns, perspective).
-- The output must be the same dimensions and framing as the original.
-- Do NOT add, move, or modify any element outside the white mask regions.
-- The result should look as if the removed objects were never there.`;
+        prompt = `Remove the objects/areas marked in WHITE from this photo. The second image is a black-and-white mask where WHITE = remove, BLACK = keep unchanged. Fill removed areas naturally with surrounding background. Do not change anything outside the white mask areas. Output the cleaned photo only.`;
         break;
       default:
         return new Response(
@@ -100,7 +89,7 @@ INSTRUCTIONS:
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-pro-image-preview",
+        model: tool === "object-remover" ? "google/gemini-2.5-flash-image" : "google/gemini-3-pro-image-preview",
         messages,
         modalities: ["image", "text"],
       }),
