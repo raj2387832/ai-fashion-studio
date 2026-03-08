@@ -1,37 +1,72 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ImageUploader } from "@/components/tools/ImageUploader";
 import { Palette, Loader2, Download, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
 import { aiGenerate } from "@/lib/ai-generate";
+import { supabase } from "@/integrations/supabase/client";
+
+interface StyleOption {
+  id: string;
+  name: string;
+  image_url: string | null;
+  prompt: string | null;
+}
 
 const OutfitGenerator = () => {
   const [image, setImage] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [results, setResults] = useState<string[]>([]);
+  const [dbStyles, setDbStyles] = useState<StyleOption[]>([]);
+  const [loadingStyles, setLoadingStyles] = useState(true);
+  const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetch = async () => {
+      const { data } = await supabase
+        .from("clothing_styles")
+        .select("id, name, image_url, prompt")
+        .eq("is_active", true)
+        .filter("tool_type", "eq", "outfit-generator")
+        .order("created_at", { ascending: true });
+      setDbStyles((data as StyleOption[]) || []);
+      setLoadingStyles(false);
+    };
+    fetch();
+  }, []);
+
+  const useDb = dbStyles.length > 0;
 
   const handleGenerate = async () => {
     if (!image) { toast.error("Please upload a photo first"); return; }
+    if (useDb && !selectedStyle) { toast.error("Please select a style"); return; }
     setGenerating(true);
     try {
-      // Generate multiple variations by calling the API multiple times
       const allImages: string[] = [];
-      for (let i = 0; i < 3; i++) {
+      const count = useDb ? 2 : 3;
+
+      for (let i = 0; i < count; i++) {
+        let opts: Record<string, string> = { variation: String(i + 1) };
+
+        if (useDb && selectedStyle) {
+          const style = dbStyles.find(s => s.id === selectedStyle);
+          opts.clothingType = style?.prompt || style?.name || "trendy outfit";
+          if (style?.image_url) opts.referenceImage = style.image_url;
+        }
+
         const images = await aiGenerate({
           tool: "outfit-generator",
           imageBase64: image,
-          options: { variation: String(i + 1) },
+          options: opts,
         });
         allImages.push(...images);
       }
-      setResults(allImages.length > 0 ? allImages : []);
-      if (allImages.length > 0) {
-        toast.success(`${allImages.length} outfit variation(s) generated!`);
-      } else {
-        toast.error("No images were generated. Please try again.");
-      }
+      setResults(allImages.filter(Boolean));
+      if (allImages.length > 0) toast.success(`${allImages.length} outfit(s) generated!`);
+      else toast.error("No images generated. Try again.");
     } catch (e: any) {
       toast.error(e.message || "Generation failed");
     } finally {
@@ -64,6 +99,35 @@ const OutfitGenerator = () => {
               />
             </CardContent>
           </Card>
+
+          {/* Style selector from admin content management */}
+          {loadingStyles ? (
+            <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+          ) : useDb ? (
+            <Card className="border-border">
+              <CardHeader>
+                <CardTitle className="font-serif text-lg">Select Style</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-2">
+                  {dbStyles.map(s => (
+                    <button key={s.id} onClick={() => setSelectedStyle(s.id)}
+                      className={cn(
+                        "flex flex-col items-center gap-1 rounded-lg border p-2 transition-all overflow-hidden",
+                        selectedStyle === s.id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
+                      )}>
+                      {s.image_url ? (
+                        <img src={s.image_url} alt={s.name} className="w-full aspect-square rounded object-cover" />
+                      ) : (
+                        <div className="w-full aspect-square rounded bg-muted flex items-center justify-center text-2xl">👗</div>
+                      )}
+                      <span className="text-xs font-medium text-foreground truncate w-full text-center">{s.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Button onClick={handleGenerate} className="w-full gap-2" size="lg" disabled={generating}>
             {generating ? <><Loader2 className="h-4 w-4 animate-spin" />Generating outfits...</> : <><Sparkles className="h-4 w-4" />Generate Outfits</>}
