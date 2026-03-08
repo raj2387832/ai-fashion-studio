@@ -14,6 +14,7 @@ interface ClothingStyle {
   name: string;
   category: string;
   image_url: string | null;
+  prompt: string | null;
 }
 
 const ClothesChanger = () => {
