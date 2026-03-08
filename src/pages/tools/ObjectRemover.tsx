@@ -46,7 +46,8 @@ const ObjectRemover = () => {
       ctx.drawImage(img, 0, 0, w, h);
 
       const maskCtx = maskCanvas.getContext("2d")!;
-      maskCtx.clearRect(0, 0, w, h);
+      maskCtx.fillStyle = "#000000";
+      maskCtx.fillRect(0, 0, w, h);
     };
     img.src = imgSrc;
   }, []);
