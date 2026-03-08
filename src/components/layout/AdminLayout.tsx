@@ -1,7 +1,7 @@
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, CreditCard, Settings, BarChart3,
-  Package, Shield, ChevronLeft, Wallet
+  Package, Shield, ChevronLeft, Wallet, Droplets
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
