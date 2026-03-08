@@ -14,6 +14,7 @@ interface ClothingStyle {
   name: string;
   category: string;
   image_url: string | null;
+  prompt: string | null;
 }
 
 const ClothesChanger = () => {
@@ -28,7 +29,7 @@ const ClothesChanger = () => {
     const fetchStyles = async () => {
       const { data } = await supabase
         .from("clothing_styles")
-        .select("id, name, category, image_url")
+        .select("id, name, category, image_url, prompt")
         .eq("is_active", true)
         .order("created_at", { ascending: true });
       setStyles((data as ClothingStyle[]) || []);
@@ -43,10 +44,11 @@ const ClothesChanger = () => {
     setGenerating(true);
     try {
       const style = styles.find(s => s.id === selectedClothing);
+      const clothingDescription = style?.prompt || style?.name || selectedClothing;
       const images = await aiGenerate({
         tool: "clothes-changer",
         imageBase64: image,
-        options: { clothingType: style?.name || selectedClothing },
+        options: { clothingType: clothingDescription },
       });
       setResult(images[0] || image);
       toast.success("Outfit generated successfully!");
