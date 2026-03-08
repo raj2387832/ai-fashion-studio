@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ImageUploader } from "@/components/tools/ImageUploader";
@@ -7,8 +7,16 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
 import { aiGenerate } from "@/lib/ai-generate";
+import { supabase } from "@/integrations/supabase/client";
 
-const photoshootStyles = [
+interface StyleOption {
+  id: string;
+  name: string;
+  image_url: string | null;
+  prompt: string | null;
+}
+
+const fallbackStyles = [
   { id: "editorial", label: "Editorial", desc: "High-fashion magazine look" },
   { id: "catalog", label: "Catalog", desc: "Clean, commercial product shots" },
   { id: "streetstyle", label: "Street Style", desc: "Urban & candid vibes" },
@@ -36,17 +44,45 @@ const lightingPresets = [
 
 const FashionPhotoshoot = () => {
   const [image, setImage] = useState<string | null>(null);
-  const [selectedStyle, setSelectedStyle] = useState("editorial");
+  const [selectedStyle, setSelectedStyle] = useState<string>("editorial");
   const [selectedPose, setSelectedPose] = useState("standing");
   const [selectedLighting, setSelectedLighting] = useState("golden-hour");
   const [generating, setGenerating] = useState(false);
   const [results, setResults] = useState<string[]>([]);
+  const [dbStyles, setDbStyles] = useState<StyleOption[]>([]);
+  const [loadingStyles, setLoadingStyles] = useState(true);
+
+  useEffect(() => {
+    const fetch = async () => {
+      const { data } = await supabase
+        .from("clothing_styles")
+        .select("id, name, image_url, prompt")
+        .eq("is_active", true)
+        .filter("tool_type", "eq", "fashion-photoshoot")
+        .order("created_at", { ascending: true });
+      setDbStyles((data as StyleOption[]) || []);
+      setLoadingStyles(false);
+    };
+    fetch();
+  }, []);
+
+  const useDb = dbStyles.length > 0;
 
   const handleGenerate = async () => {
     if (!image) { toast.error("Please upload a photo first"); return; }
     setGenerating(true);
     try {
-      const style = photoshootStyles.find(s => s.id === selectedStyle)?.label || selectedStyle;
+      let styleLabel: string;
+      let refImageUrl: string | undefined;
+
+      if (useDb) {
+        const s = dbStyles.find(s => s.id === selectedStyle);
+        styleLabel = s?.prompt || s?.name || selectedStyle;
+        refImageUrl = s?.image_url || undefined;
+      } else {
+        styleLabel = fallbackStyles.find(s => s.id === selectedStyle)?.label || selectedStyle;
+      }
+
       const pose = poseOptions.find(p => p.id === selectedPose)?.label || selectedPose;
       const lighting = lightingPresets.find(l => l.id === selectedLighting)?.label || selectedLighting;
 
@@ -56,7 +92,8 @@ const FashionPhotoshoot = () => {
           tool: "fashion-photoshoot",
           imageBase64: image,
           options: {
-            style: `${style} fashion photoshoot with ${pose} pose and ${lighting} lighting`,
+            style: `${styleLabel} fashion photoshoot with ${pose} pose and ${lighting} lighting`,
+            ...(refImageUrl ? { referenceImage: refImageUrl } : {}),
           },
         });
         allImages.push(...images);
@@ -73,27 +110,17 @@ const FashionPhotoshoot = () => {
 
   return (
     <div className="space-y-8">
-      {/* Editorial Header */}
       <div>
         <span className="editorial-label">Professional</span>
-        <h1 className="editorial-heading text-4xl md:text-5xl text-foreground mt-2">
-          Fashion Photoshoot
-        </h1>
-        <p className="mt-3 text-muted-foreground max-w-xl">
-          Transform casual photos into stunning editorial fashion shoots with AI-powered lighting, poses, and styles.
-        </p>
-        <div className="tool-badge mt-4">
-          <Camera className="h-3 w-3" /> Powered by Lovable AI
-        </div>
+        <h1 className="editorial-heading text-4xl md:text-5xl text-foreground mt-2">Fashion Photoshoot</h1>
+        <p className="mt-3 text-muted-foreground max-w-xl">Transform casual photos into stunning editorial fashion shoots.</p>
+        <div className="tool-badge mt-4"><Camera className="h-3 w-3" /> Powered by Lovable AI</div>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-5">
-        {/* Controls */}
         <div className="lg:col-span-2 space-y-5">
           <Card className="editorial-card">
-            <CardHeader>
-              <CardTitle className="font-serif text-lg">Upload Photo</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle className="font-serif text-lg">Upload Photo</CardTitle></CardHeader>
             <CardContent>
               <ImageUploader
                 onImageSelect={(_, preview) => { setImage(preview); setResults([]); }}
@@ -103,34 +130,42 @@ const FashionPhotoshoot = () => {
             </CardContent>
           </Card>
 
-          {/* Photoshoot Style */}
           <Card className="editorial-card">
             <CardHeader>
               <span className="editorial-label">Step 1</span>
               <CardTitle className="font-serif text-lg mt-1">Photoshoot Style</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 gap-2">
-                {photoshootStyles.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => setSelectedStyle(s.id)}
-                    className={cn(
-                      "text-left rounded-lg border p-3 transition-all",
-                      selectedStyle === s.id
-                        ? "border-primary bg-primary/5 glow-primary"
-                        : "border-border hover:border-primary/30"
-                    )}
-                  >
-                    <p className="text-sm font-medium text-foreground">{s.label}</p>
-                    <p className="text-[11px] text-muted-foreground">{s.desc}</p>
-                  </button>
-                ))}
-              </div>
+              {loadingStyles ? (
+                <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+              ) : useDb ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {dbStyles.map(s => (
+                    <button key={s.id} onClick={() => setSelectedStyle(s.id)}
+                      className={cn("text-left rounded-lg border p-2 transition-all overflow-hidden",
+                        selectedStyle === s.id ? "border-primary bg-primary/5 glow-primary" : "border-border hover:border-primary/30"
+                      )}>
+                      {s.image_url && <img src={s.image_url} alt={s.name} className="w-full aspect-video rounded object-cover mb-1" />}
+                      <p className="text-sm font-medium text-foreground">{s.name}</p>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {fallbackStyles.map(s => (
+                    <button key={s.id} onClick={() => setSelectedStyle(s.id)}
+                      className={cn("text-left rounded-lg border p-3 transition-all",
+                        selectedStyle === s.id ? "border-primary bg-primary/5 glow-primary" : "border-border hover:border-primary/30"
+                      )}>
+                      <p className="text-sm font-medium text-foreground">{s.label}</p>
+                      <p className="text-[11px] text-muted-foreground">{s.desc}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Pose */}
           <Card className="editorial-card">
             <CardHeader>
               <span className="editorial-label">Step 2</span>
@@ -138,17 +173,11 @@ const FashionPhotoshoot = () => {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-3 gap-2">
-                {poseOptions.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => setSelectedPose(p.id)}
-                    className={cn(
-                      "rounded-lg border p-2.5 text-center transition-all",
-                      selectedPose === p.id
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:border-primary/30"
-                    )}
-                  >
+                {poseOptions.map(p => (
+                  <button key={p.id} onClick={() => setSelectedPose(p.id)}
+                    className={cn("rounded-lg border p-2.5 text-center transition-all",
+                      selectedPose === p.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
+                    )}>
                     <p className="text-xs font-medium text-foreground">{p.label}</p>
                     <p className="text-[10px] text-muted-foreground mt-0.5">{p.desc}</p>
                   </button>
@@ -157,7 +186,6 @@ const FashionPhotoshoot = () => {
             </CardContent>
           </Card>
 
-          {/* Lighting */}
           <Card className="editorial-card">
             <CardHeader>
               <span className="editorial-label">Step 3</span>
@@ -165,19 +193,13 @@ const FashionPhotoshoot = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {lightingPresets.map((l) => {
+                {lightingPresets.map(l => {
                   const Icon = l.icon;
                   return (
-                    <button
-                      key={l.id}
-                      onClick={() => setSelectedLighting(l.id)}
-                      className={cn(
-                        "w-full flex items-center gap-3 rounded-lg border p-3 transition-all text-left",
-                        selectedLighting === l.id
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/30"
-                      )}
-                    >
+                    <button key={l.id} onClick={() => setSelectedLighting(l.id)}
+                      className={cn("w-full flex items-center gap-3 rounded-lg border p-3 transition-all text-left",
+                        selectedLighting === l.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
+                      )}>
                       <Icon className={cn("h-4 w-4 shrink-0", selectedLighting === l.id ? "text-primary" : "text-muted-foreground")} />
                       <div>
                         <p className="text-sm font-medium text-foreground">{l.label}</p>
@@ -191,15 +213,10 @@ const FashionPhotoshoot = () => {
           </Card>
 
           <Button onClick={handleGenerate} className="w-full gap-2 h-12 text-base" size="lg" disabled={generating}>
-            {generating ? (
-              <><Loader2 className="h-5 w-5 animate-spin" /> Creating photoshoot...</>
-            ) : (
-              <><Sparkles className="h-5 w-5" /> Generate Photoshoot</>
-            )}
+            {generating ? <><Loader2 className="h-5 w-5 animate-spin" /> Creating photoshoot...</> : <><Sparkles className="h-5 w-5" /> Generate Photoshoot</>}
           </Button>
         </div>
 
-        {/* Results */}
         <div className="lg:col-span-3">
           <span className="editorial-label mb-3 block">Photoshoot Results</span>
           {generating ? (
@@ -216,9 +233,7 @@ const FashionPhotoshoot = () => {
                 <div key={i} className="group relative overflow-hidden rounded-lg border border-border">
                   <img src={img} alt={`Shot ${i + 1}`} className="aspect-[3/4] w-full object-cover" />
                   <div className="absolute top-3 left-3">
-                    <span className="bg-background/80 backdrop-blur-sm text-foreground text-[10px] font-display uppercase tracking-wider px-2 py-1 rounded">
-                      Shot {i + 1}
-                    </span>
+                    <span className="bg-background/80 backdrop-blur-sm text-foreground text-[10px] font-display uppercase tracking-wider px-2 py-1 rounded">Shot {i + 1}</span>
                   </div>
                   <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-foreground/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-4">
                     <Button size="sm" variant="secondary" className="gap-2" onClick={() => { downloadImage(img, `photoshoot-${i + 1}.png`); toast.success("Download started!"); }}>
@@ -232,7 +247,6 @@ const FashionPhotoshoot = () => {
             <div className="aspect-[4/3] rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-3">
               <Camera className="h-10 w-10 text-muted-foreground/40" />
               <p className="text-sm text-muted-foreground">Upload a photo and generate your photoshoot</p>
-              <p className="text-xs text-muted-foreground/60">Select style, pose, and lighting for best results</p>
             </div>
           )}
         </div>

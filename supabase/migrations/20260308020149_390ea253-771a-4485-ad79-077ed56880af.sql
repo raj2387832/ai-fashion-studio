@@ -1,0 +1,1 @@
+ALTER TABLE public.clothing_styles ADD COLUMN tool_type text NOT NULL DEFAULT 'clothes-changer';
