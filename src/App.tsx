@@ -40,6 +40,7 @@ const AISettings = lazy(() => import("./pages/admin/AISettings"));
 const StripeSettings = lazy(() => import("./pages/admin/StripeSettings"));
 const ContentManagement = lazy(() => import("./pages/admin/ContentManagement"));
 const Analytics = lazy(() => import("./pages/admin/Analytics"));
+const WatermarkSettings = lazy(() => import("./pages/admin/WatermarkSettings"));
 
 const queryClient = new QueryClient();
 
@@ -88,6 +89,7 @@ const App = () => (
                 <Route path="/admin/ai-settings" element={<AISettings />} />
                 <Route path="/admin/content" element={<ContentManagement />} />
                 <Route path="/admin/analytics" element={<Analytics />} />
+                <Route path="/admin/watermark" element={<WatermarkSettings />} />
               </Route>
 
               <Route path="*" element={<NotFound />} />

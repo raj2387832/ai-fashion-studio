@@ -1,0 +1,160 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { imageBase64 } = await req.json();
+
+    if (!imageBase64) {
+      return new Response(
+        JSON.stringify({ image: imageBase64, watermarked: false }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get user from auth header
+    const authHeader = req.headers.get("Authorization");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    let isFreePlan = true;
+
+    if (authHeader) {
+      const token = authHeader.replace("Bearer ", "");
+      const { data: { user } } = await supabase.auth.getUser(token);
+
+      if (user) {
+        // Check if user has a paid plan
+        const { data: sub } = await supabase
+          .from("user_subscriptions")
+          .select("plan_id, plans(price)")
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .maybeSingle();
+
+        if (sub?.plans && (sub.plans as any).price > 0) {
+          isFreePlan = false;
+        }
+      }
+    }
+
+    if (!isFreePlan) {
+      return new Response(
+        JSON.stringify({ image: imageBase64, watermarked: false }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Check if watermark is enabled
+    const { data: settings } = await supabase
+      .from("admin_settings")
+      .select("setting_key, setting_value, is_enabled")
+      .in("setting_key", [
+        "watermark_enabled", "watermark_text", "watermark_logo_url",
+        "watermark_opacity", "watermark_position", "watermark_font_size",
+      ]);
+
+    const settingsMap: Record<string, any> = {};
+    if (settings) {
+      for (const s of settings) {
+        settingsMap[s.setting_key] = s;
+      }
+    }
+
+    const wmEnabled = settingsMap["watermark_enabled"]?.is_enabled;
+    if (!wmEnabled) {
+      return new Response(
+        JSON.stringify({ image: imageBase64, watermarked: false }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const wmText = settingsMap["watermark_text"]?.setting_value || "Upgrade to Pro";
+    const wmOpacity = Number(settingsMap["watermark_opacity"]?.setting_value || "40") / 100;
+    const wmPosition = settingsMap["watermark_position"]?.setting_value || "bottom-right";
+    const wmFontSize = Number(settingsMap["watermark_font_size"]?.setting_value || "24");
+    const wmLogoUrl = settingsMap["watermark_logo_url"]?.setting_value || "";
+
+    // Use Lovable AI to apply watermark by instructing it to add text overlay
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      return new Response(
+        JSON.stringify({ image: imageBase64, watermarked: false }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const positionDesc = wmPosition === "center" ? "centered on the image"
+      : wmPosition === "bottom-right" ? "in the bottom-right corner"
+      : wmPosition === "bottom-left" ? "in the bottom-left corner"
+      : wmPosition === "bottom-center" ? "centered at the bottom"
+      : wmPosition === "top-right" ? "in the top-right corner"
+      : wmPosition === "diagonal" ? "diagonally across the entire image, repeated"
+      : "in the bottom-right corner";
+
+    const logoInstruction = wmLogoUrl
+      ? ` Also include a small logo/icon next to the text.`
+      : "";
+
+    const prompt = `Add a semi-transparent watermark to this image. The watermark text should read "${wmText}" placed ${positionDesc} with approximately ${Math.round(wmOpacity * 100)}% opacity. Use a font size that appears roughly ${wmFontSize}px. The watermark should be white text with a subtle drop shadow so it's visible on any background.${logoInstruction} Do NOT change anything else about the image - keep the original image exactly the same, only add the watermark overlay.`;
+
+    const contentParts: any[] = [
+      { type: "text", text: prompt },
+      { type: "image_url", image_url: { url: imageBase64 } },
+    ];
+
+    if (wmLogoUrl) {
+      contentParts.push({ type: "text", text: "Here is the logo to include in the watermark:" });
+      contentParts.push({ type: "image_url", image_url: { url: wmLogoUrl } });
+    }
+
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-3-pro-image-preview",
+        messages: [{ role: "user", content: contentParts }],
+        modalities: ["image", "text"],
+      }),
+    });
+
+    if (!response.ok) {
+      console.error("Watermark AI error:", response.status);
+      return new Response(
+        JSON.stringify({ image: imageBase64, watermarked: false }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const data = await response.json();
+    const watermarkedImage = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+
+    return new Response(
+      JSON.stringify({
+        image: watermarkedImage || imageBase64,
+        watermarked: !!watermarkedImage,
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (e) {
+    console.error("apply-watermark error:", e);
+    return new Response(
+      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+});

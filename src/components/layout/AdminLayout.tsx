@@ -1,7 +1,7 @@
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, CreditCard, Settings, BarChart3,
-  Package, Shield, ChevronLeft, Wallet
+  Package, Shield, ChevronLeft, Wallet, Droplets
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,7 @@ const adminLinks = [
   { label: "AI Providers", href: "/admin/ai-settings", icon: Settings },
   { label: "Content", href: "/admin/content", icon: Package },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
+  { label: "Watermark", href: "/admin/watermark", icon: Droplets },
 ];
 
 export const AdminLayout = () => {
