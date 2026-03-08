@@ -30,6 +30,7 @@ const OutfitGenerator = lazy(() => import("./pages/tools/OutfitGenerator"));
 const BackgroundChanger = lazy(() => import("./pages/tools/BackgroundChanger"));
 const FashionPhotoshoot = lazy(() => import("./pages/tools/FashionPhotoshoot"));
 const ImageGenerator = lazy(() => import("./pages/tools/ImageGenerator"));
+const ObjectRemover = lazy(() => import("./pages/tools/ObjectRemover"));
 
 // Admin
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
