@@ -18,6 +18,7 @@ const sidebarLinks = [
   { label: "Background Changer", href: "/tools/background-changer", icon: Image },
   { label: "Fashion Photoshoot", href: "/tools/fashion-photoshoot", icon: Camera },
   { label: "Image Generator", href: "/tools/image-generator", icon: Wand2 },
+  { label: "Object Remover", href: "/tools/object-remover", icon: Eraser },
   { label: "Billing", href: "/billing", icon: CreditCard },
   { label: "Profile", href: "/profile", icon: User },
 ];
