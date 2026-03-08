@@ -29,7 +29,9 @@ serve(async (req) => {
         prompt = `You are a fashion AI. Take this photo of a person and reimagine them wearing: ${options.clothingType || "a t-shirt"}. Generate a realistic fashion photo showing the person in exactly this new clothing. Keep the person's face and body proportions the same, only change the clothing to match the description precisely.`;
         break;
       case "outfit-generator":
-        prompt = `You are a fashion AI. Take this photo of a person and generate a creative new outfit variation. Create a stylish, trendy outfit that suits the person. Keep the person recognizable but give them a completely new fashionable look.`;
+        prompt = options.clothingType
+          ? `You are a fashion AI. Take this photo of a person and reimagine them wearing: ${options.clothingType}. Generate a realistic fashion photo showing the person in this exact style. Keep the person's face and body the same, only change the outfit to match the description precisely.`
+          : `You are a fashion AI. Take this photo of a person and generate a creative new outfit variation ${options.variation ? `(variation #${options.variation})` : ""}. Create a stylish, trendy outfit that suits the person. Keep the person recognizable but give them a completely new fashionable look.`;
         break;
       case "background-changer":
         prompt = `You are a fashion AI. Take this photo and change the background to: ${options.background || "a studio"}. Keep the person exactly the same but replace the background with a professional ${options.background || "studio"} environment. Make it look natural and realistic.`;
