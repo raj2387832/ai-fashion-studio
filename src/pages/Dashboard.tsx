@@ -98,12 +98,18 @@ const Dashboard = () => {
               </div>
               <div className="mt-4 h-2 w-full rounded-full bg-muted overflow-hidden">
                 <motion.div
-                  className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                  className={`h-full rounded-full ${pctUsed >= 90 ? "bg-destructive" : pctUsed >= 70 ? "bg-yellow-500" : "bg-gradient-to-r from-primary to-accent"}`}
                   initial={{ width: 0 }}
                   animate={{ width: `${pctUsed}%` }}
                   transition={{ duration: 1, delay: 0.5 }}
                 />
               </div>
+              {pctUsed >= 80 && (
+                <p className="text-xs text-destructive mt-2 font-medium">
+                  {gensUsed >= genLimit ? "Limit reached — " : "Running low — "}
+                  <Link to="/billing" className="underline hover:text-destructive/80">Upgrade your plan</Link>
+                </p>
+              )}
             </CardContent>
           </Card>
         </motion.div>
