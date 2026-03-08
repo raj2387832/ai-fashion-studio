@@ -24,20 +24,44 @@ const Dashboard = () => {
   const [planName, setPlanName] = useState("Free");
   const [genLimit, setGenLimit] = useState(5);
 
+  const [totalGenerations, setTotalGenerations] = useState(0);
+
+  const fetchSubscription = async () => {
+    if (!user) return;
+    const { data } = await supabase.from("user_subscriptions").select("*, plans(*)").eq("user_id", user.id).maybeSingle();
+    if (data) {
+      setSubscription(data);
+      setPlanName((data as any).plans?.name || "Free");
+      setGenLimit((data as any).plans?.generation_limit || 5);
+    }
+  };
+
+  const fetchGenerations = async () => {
+    if (!user) return;
+    const { count } = await supabase.from("generations").select("id", { count: "exact", head: true }).eq("user_id", user.id);
+    setTotalGenerations(count || 0);
+
+    const { data } = await supabase.from("generations").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10);
+    if (data) setGenerations(data);
+  };
+
   useEffect(() => {
     if (!user) return;
+    fetchSubscription();
+    fetchGenerations();
 
-    supabase.from("user_subscriptions").select("*, plans(*)").eq("user_id", user.id).maybeSingle().then(({ data }) => {
-      if (data) {
-        setSubscription(data);
-        setPlanName((data as any).plans?.name || "Free");
-        setGenLimit((data as any).plans?.generation_limit || 5);
-      }
-    });
+    // Realtime subscription for live usage updates
+    const subChannel = supabase
+      .channel('dashboard-sub')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_subscriptions', filter: `user_id=eq.${user.id}` }, () => {
+        fetchSubscription();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'generations', filter: `user_id=eq.${user.id}` }, () => {
+        fetchGenerations();
+      })
+      .subscribe();
 
-    supabase.from("generations").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10).then(({ data }) => {
-      if (data) setGenerations(data);
-    });
+    return () => { supabase.removeChannel(subChannel); };
   }, [user]);
 
   const gensUsed = subscription?.generations_used || 0;
@@ -74,12 +98,18 @@ const Dashboard = () => {
               </div>
               <div className="mt-4 h-2 w-full rounded-full bg-muted overflow-hidden">
                 <motion.div
-                  className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                  className={`h-full rounded-full ${pctUsed >= 90 ? "bg-destructive" : pctUsed >= 70 ? "bg-yellow-500" : "bg-gradient-to-r from-primary to-accent"}`}
                   initial={{ width: 0 }}
                   animate={{ width: `${pctUsed}%` }}
                   transition={{ duration: 1, delay: 0.5 }}
                 />
               </div>
+              {pctUsed >= 80 && (
+                <p className="text-xs text-destructive mt-2 font-medium">
+                  {gensUsed >= genLimit ? "Limit reached — " : "Running low — "}
+                  <Link to="/billing" className="underline hover:text-destructive/80">Upgrade your plan</Link>
+                </p>
+              )}
             </CardContent>
           </Card>
         </motion.div>
@@ -106,7 +136,7 @@ const Dashboard = () => {
               </div>
               <div>
                 <p className="text-xs font-display uppercase tracking-[0.15em] text-muted-foreground">Total Images</p>
-                <p className="text-3xl font-bold text-foreground mt-2 font-serif">{generations.length}</p>
+                <p className="text-3xl font-bold text-foreground mt-2 font-serif">{totalGenerations}</p>
               </div>
             </CardContent>
           </Card>
