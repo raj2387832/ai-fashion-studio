@@ -29,7 +29,7 @@ const ClothesChanger = () => {
     const fetchStyles = async () => {
       const { data } = await supabase
         .from("clothing_styles")
-        .select("id, name, category, image_url")
+        .select("id, name, category, image_url, prompt")
         .eq("is_active", true)
         .order("created_at", { ascending: true });
       setStyles((data as ClothingStyle[]) || []);
