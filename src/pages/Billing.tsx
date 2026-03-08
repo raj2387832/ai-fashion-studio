@@ -141,6 +141,7 @@ const Billing = () => {
           {plans.map((plan, i) => {
             const features = (plan.features as string[]) || [];
             const isCurrent = currentPlan?.id === plan.id;
+            const isFreePlan = plan.price === 0 && !currentPlan;
             const isPopular = plan.name === "Basic";
             const Icon = planIcons[plan.name] || Sparkles;
 
