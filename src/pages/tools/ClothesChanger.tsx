@@ -31,7 +31,7 @@ const ClothesChanger = () => {
         .from("clothing_styles")
         .select("id, name, category, image_url, prompt")
         .eq("is_active", true)
-        .eq("tool_type" as any, "clothes-changer")
+        .filter("tool_type", "eq", "clothes-changer")
         .order("created_at", { ascending: true });
       setStyles((data as ClothingStyle[]) || []);
       setLoadingStyles(false);

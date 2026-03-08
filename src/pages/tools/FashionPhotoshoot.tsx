@@ -58,7 +58,7 @@ const FashionPhotoshoot = () => {
         .from("clothing_styles")
         .select("id, name, image_url, prompt")
         .eq("is_active", true)
-        .eq("tool_type" as any, "fashion-photoshoot")
+        .filter("tool_type", "eq", "fashion-photoshoot")
         .order("created_at", { ascending: true });
       setDbStyles((data as StyleOption[]) || []);
       setLoadingStyles(false);
