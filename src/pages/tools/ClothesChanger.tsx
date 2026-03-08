@@ -44,10 +44,11 @@ const ClothesChanger = () => {
     setGenerating(true);
     try {
       const style = styles.find(s => s.id === selectedClothing);
+      const clothingDescription = style?.prompt || style?.name || selectedClothing;
       const images = await aiGenerate({
         tool: "clothes-changer",
         imageBase64: image,
-        options: { clothingType: style?.name || selectedClothing },
+        options: { clothingType: clothingDescription },
       });
       setResult(images[0] || image);
       toast.success("Outfit generated successfully!");
