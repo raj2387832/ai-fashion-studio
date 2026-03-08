@@ -1,7 +1,7 @@
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import { 
   LayoutDashboard, Shirt, Palette, Image, Camera, User, 
-  CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight, Shield
+  CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight, Shield, Wand2
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ const sidebarLinks = [
   { label: "Outfit Generator", href: "/tools/outfit-generator", icon: Palette },
   { label: "Background Changer", href: "/tools/background-changer", icon: Image },
   { label: "Fashion Photoshoot", href: "/tools/fashion-photoshoot", icon: Camera },
+  { label: "Image Generator", href: "/tools/image-generator", icon: Wand2 },
   { label: "Billing", href: "/billing", icon: CreditCard },
   { label: "Profile", href: "/profile", icon: User },
 ];

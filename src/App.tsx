@@ -29,6 +29,7 @@ const ClothesChanger = lazy(() => import("./pages/tools/ClothesChanger"));
 const OutfitGenerator = lazy(() => import("./pages/tools/OutfitGenerator"));
 const BackgroundChanger = lazy(() => import("./pages/tools/BackgroundChanger"));
 const FashionPhotoshoot = lazy(() => import("./pages/tools/FashionPhotoshoot"));
+const ImageGenerator = lazy(() => import("./pages/tools/ImageGenerator"));
 
 // Admin
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
@@ -73,6 +74,7 @@ const App = () => (
                 <Route path="/tools/outfit-generator" element={<OutfitGenerator />} />
                 <Route path="/tools/background-changer" element={<BackgroundChanger />} />
                 <Route path="/tools/fashion-photoshoot" element={<FashionPhotoshoot />} />
+                <Route path="/tools/image-generator" element={<ImageGenerator />} />
               </Route>
 
               {/* Admin - Protected with admin role */}
