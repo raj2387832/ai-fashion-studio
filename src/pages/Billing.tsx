@@ -1,18 +1,26 @@
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, CreditCard } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { Check, CreditCard, Sparkles, Crown, Gem, Zap, Calendar, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { motion } from "framer-motion";
+
+const planIcons: Record<string, any> = {
+  Free: Sparkles,
+  Basic: Crown,
+  Pro: Gem,
+};
 
 const Billing = () => {
   const { user } = useAuth();
   const [plans, setPlans] = useState<any[]>([]);
   const [subscription, setSubscription] = useState<any>(null);
-  const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
+  const [currentPlan, setCurrentPlan] = useState<any>(null);
 
   useEffect(() => {
     supabase.from("plans").select("*").eq("is_active", true).order("price").then(({ data }) => {
@@ -20,94 +28,201 @@ const Billing = () => {
     });
 
     if (user) {
-      supabase.from("user_subscriptions").select("*").eq("user_id", user.id).maybeSingle().then(({ data }) => {
+      supabase.from("user_subscriptions").select("*, plans(*)").eq("user_id", user.id).maybeSingle().then(({ data }) => {
         if (data) {
           setSubscription(data);
-          setCurrentPlanId(data.plan_id);
+          setCurrentPlan((data as any).plans);
         }
       });
     }
   }, [user]);
 
   const handleSelectPlan = (planId: string, planName: string) => {
-    if (planId === currentPlanId) return;
+    if (currentPlan?.id === planId) return;
     toast.info(`Stripe checkout for "${planName}" will be available once the admin configures Stripe keys in the admin panel.`);
   };
 
+  const usagePercent = subscription && currentPlan
+    ? Math.min((subscription.generations_used / currentPlan.generation_limit) * 100, 100)
+    : 0;
+
+  const daysLeft = subscription?.current_period_end
+    ? Math.max(0, Math.ceil((new Date(subscription.current_period_end).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+    : 0;
+
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-serif text-3xl font-bold text-foreground flex items-center gap-2">
-          <CreditCard className="h-8 w-8 text-primary" />
+      {/* Header */}
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+        <h1 className="font-serif text-3xl font-bold text-foreground flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+            <CreditCard className="h-5 w-5 text-primary" />
+          </div>
           Billing & Subscription
         </h1>
-        <p className="mt-1 text-muted-foreground">Manage your subscription plan and billing.</p>
+        <p className="mt-2 text-muted-foreground">Manage your plan, track usage, and upgrade anytime.</p>
+      </motion.div>
+
+      {/* Usage Overview Cards */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+          <Card className="border-border bg-card">
+            <CardContent className="p-5">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+                  <Zap className="h-4 w-4 text-primary" />
+                </div>
+                <p className="text-sm font-medium text-muted-foreground">Generations Used</p>
+              </div>
+              <p className="text-3xl font-bold text-foreground font-serif">
+                {subscription?.generations_used ?? 0}
+                <span className="text-base font-normal text-muted-foreground">
+                  /{currentPlan?.generation_limit ?? "∞"}
+                </span>
+              </p>
+              <Progress value={usagePercent} className="mt-3 h-2" />
+              <p className="text-xs text-muted-foreground mt-1.5">
+                {usagePercent < 80 ? "You're on track" : usagePercent < 100 ? "Running low — consider upgrading" : "Limit reached"}
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+          <Card className="border-border bg-card">
+            <CardContent className="p-5">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10">
+                  <Crown className="h-4 w-4 text-accent" />
+                </div>
+                <p className="text-sm font-medium text-muted-foreground">Current Plan</p>
+              </div>
+              <p className="text-3xl font-bold text-foreground font-serif">{currentPlan?.name ?? "Free"}</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                {currentPlan ? `$${currentPlan.price}/month` : "No active subscription"}
+              </p>
+              {subscription && (
+                <Badge variant={subscription.status === "active" ? "default" : "secondary"} className="mt-2">
+                  {subscription.status}
+                </Badge>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+          <Card className="border-border bg-card">
+            <CardContent className="p-5">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <p className="text-sm font-medium text-muted-foreground">Billing Period</p>
+              </div>
+              <p className="text-3xl font-bold text-foreground font-serif">{daysLeft}<span className="text-base font-normal text-muted-foreground"> days left</span></p>
+              <p className="text-sm text-muted-foreground mt-1">
+                {subscription?.current_period_end
+                  ? `Renews ${new Date(subscription.current_period_end).toLocaleDateString()}`
+                  : "No active billing period"}
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
       </div>
 
-      {subscription && (
-        <Card className="border-border">
-          <CardHeader>
-            <CardTitle className="font-serif text-lg">Current Subscription</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Status</p>
-                <Badge variant="default">{subscription.status}</Badge>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Generations Used</p>
-                <p className="font-bold text-foreground">{subscription.generations_used}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Period Ends</p>
-                <p className="text-sm text-foreground">{subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString() : "N/A"}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* Plans */}
+      <div>
+        <div className="flex items-center gap-2 mb-6">
+          <BarChart3 className="h-5 w-5 text-primary" />
+          <h2 className="font-serif text-2xl font-bold text-foreground">Available Plans</h2>
+        </div>
 
-      <div className="grid gap-6 md:grid-cols-3">
-        {plans.map((plan) => {
-          const features = (plan.features as string[]) || [];
-          const isCurrent = plan.id === currentPlanId;
-          return (
-            <Card key={plan.id} className={cn("border-border relative", isCurrent && "ring-2 ring-primary")}>
-              {isCurrent && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <Badge className="bg-primary text-primary-foreground">Current Plan</Badge>
-                </div>
-              )}
-              <CardHeader>
-                <CardTitle className="font-serif text-xl">{plan.name}</CardTitle>
-                <CardDescription>
-                  <span className="text-3xl font-bold text-foreground">${plan.price}</span>
-                  <span className="text-muted-foreground">/mo</span>
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">{plan.generation_limit} generations/month</p>
-                <ul className="space-y-2">
-                  {features.map((f: string, i: number) => (
-                    <li key={i} className="flex items-center gap-2 text-sm text-foreground">
-                      <Check className="h-4 w-4 text-primary shrink-0" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  className="w-full"
-                  variant={isCurrent ? "outline" : "default"}
-                  disabled={isCurrent}
-                  onClick={() => handleSelectPlan(plan.id, plan.name)}
-                >
-                  {isCurrent ? "Current Plan" : plan.price === 0 ? "Downgrade" : "Upgrade"}
-                </Button>
-              </CardContent>
-            </Card>
-          );
-        })}
+        <div className="grid gap-6 md:grid-cols-3">
+          {plans.map((plan, i) => {
+            const features = (plan.features as string[]) || [];
+            const isCurrent = currentPlan?.id === plan.id;
+            const isPopular = plan.name === "Basic";
+            const Icon = planIcons[plan.name] || Sparkles;
+
+            return (
+              <motion.div
+                key={plan.id}
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 + i * 0.08 }}
+              >
+                <Card className={cn(
+                  "relative border-border transition-all duration-300 hover:shadow-lg h-full flex flex-col",
+                  isPopular && "border-primary/50 shadow-xl shadow-primary/10",
+                  isCurrent && "ring-2 ring-primary"
+                )}>
+                  {isPopular && (
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-accent px-4 py-1 text-xs font-display font-bold uppercase tracking-widest text-primary-foreground shadow-lg">
+                      <Sparkles className="h-3 w-3" />
+                      Most Popular
+                    </div>
+                  )}
+                  {isCurrent && !isPopular && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                      <Badge className="bg-primary text-primary-foreground shadow-md">Current Plan</Badge>
+                    </div>
+                  )}
+
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className={cn(
+                        "flex h-10 w-10 items-center justify-center rounded-xl",
+                        isPopular ? "bg-primary text-primary-foreground" : "bg-primary/10"
+                      )}>
+                        <Icon className={cn("h-5 w-5", isPopular ? "text-primary-foreground" : "text-primary")} />
+                      </div>
+                      <CardTitle className="font-serif text-xl">{plan.name}</CardTitle>
+                    </div>
+                    <div className="flex items-baseline gap-1 mt-2">
+                      <span className="text-4xl font-bold text-foreground font-serif">${plan.price}</span>
+                      <span className="text-muted-foreground text-sm">{plan.price === 0 ? "forever" : "/month"}</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {plan.generation_limit} generations/month
+                      {plan.price > 0 && (
+                        <span className="text-primary font-medium"> · ${(plan.price / plan.generation_limit).toFixed(2)}/gen</span>
+                      )}
+                    </p>
+                  </CardHeader>
+
+                  <CardContent className="flex-1 flex flex-col">
+                    <ul className="space-y-2.5 flex-1">
+                      {features.map((f: string, idx: number) => (
+                        <li key={idx} className="flex items-center gap-2.5 text-sm text-foreground">
+                          <div className={cn(
+                            "flex h-5 w-5 items-center justify-center rounded-full shrink-0",
+                            isPopular ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                          )}>
+                            <Check className="h-3 w-3" />
+                          </div>
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+
+                    <Button
+                      className={cn(
+                        "w-full mt-6 h-11 rounded-xl font-semibold transition-all",
+                        isPopular && !isCurrent && "shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-[1.02]",
+                        !isPopular && !isCurrent && "hover:scale-[1.02]"
+                      )}
+                      variant={isCurrent ? "outline" : isPopular ? "default" : "outline"}
+                      disabled={isCurrent}
+                      onClick={() => handleSelectPlan(plan.id, plan.name)}
+                    >
+                      {isCurrent ? "Current Plan" : plan.price === 0 ? "Downgrade to Free" : `Upgrade to ${plan.name}`}
+                    </Button>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
