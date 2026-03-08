@@ -1,7 +1,7 @@
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import { 
   LayoutDashboard, Shirt, Palette, Image, Camera, User, 
-  CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight, Shield, Wand2, Eraser
+  CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight, Shield, Wand2, Eraser, History
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
