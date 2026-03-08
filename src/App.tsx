@@ -74,6 +74,7 @@ const App = () => (
                 <Route path="/tools/outfit-generator" element={<OutfitGenerator />} />
                 <Route path="/tools/background-changer" element={<BackgroundChanger />} />
                 <Route path="/tools/fashion-photoshoot" element={<FashionPhotoshoot />} />
+                <Route path="/tools/image-generator" element={<ImageGenerator />} />
               </Route>
 
               {/* Admin - Protected with admin role */}
