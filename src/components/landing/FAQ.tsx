@@ -9,19 +9,27 @@ import { motion } from "framer-motion";
 const faqs = [
   {
     q: "How does the AI Clothes Changer work?",
-    a: "Upload a photo of yourself or a model, select a clothing style, and our AI will generate a new image with the selected outfit applied to the person in the photo. It uses advanced virtual try-on technology.",
+    a: "Upload a photo of yourself or a model, select a clothing style, and our AI will generate a new image with the selected outfit applied. It uses advanced virtual try-on technology to keep your face and proportions while changing only the clothing.",
   },
   {
     q: "What image formats are supported?",
     a: "We support JPG, PNG, and WebP formats. For best results, use high-resolution images with clear lighting and the full body visible.",
   },
   {
-    q: "Can I use my own AI API keys?",
-    a: "Yes! You can connect your own API keys from providers like Replicate, Stability AI, or Hugging Face in your profile settings for additional flexibility.",
+    q: "How does the Image Generator work?",
+    a: "The Image Generator has two modes: Text-to-Image lets you describe any fashion image and AI creates it from scratch. Style Transfer lets you upload a photo and apply artistic styles like Pop Art, Watercolor, or Cyberpunk.",
+  },
+  {
+    q: "Do I need to set up any API keys?",
+    a: "No! All AI tools work out of the box with built-in AI. The platform admin handles all API provider configuration — users just upload photos and generate. No technical setup required.",
   },
   {
     q: "How many free generations do I get?",
     a: "The free plan includes 5 AI generations per month. Upgrade to Basic for 50 or Pro for 500 generations monthly.",
+  },
+  {
+    q: "What are the Fashion Photoshoot options?",
+    a: "The Fashion Photoshoot tool lets you choose a photoshoot style (Editorial, Glamour, Avant-Garde, etc.), a pose suggestion (Standing, Walking, Dramatic, etc.), and a lighting preset (Golden Hour, Studio Flash, Neon Glow, etc.) to create professional-quality fashion images.",
   },
   {
     q: "Can I cancel my subscription anytime?",

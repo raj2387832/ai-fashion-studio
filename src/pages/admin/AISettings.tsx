@@ -7,13 +7,41 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Eye, EyeOff, Save } from "lucide-react";
+import { Eye, EyeOff, Save, Info, Sparkles } from "lucide-react";
 
 const providers = [
-  { key: "openai_api_key", name: "OpenAI", description: "GPT models for text & image generation" },
-  { key: "replicate_api_key", name: "Replicate", description: "VTON models like IDM-VTON" },
-  { key: "stability_api_key", name: "Stability AI", description: "DreamStudio image generation" },
-  { key: "huggingface_api_key", name: "Hugging Face", description: "Open-source model spaces" },
+  {
+    key: "openai_api_key",
+    name: "OpenAI",
+    description: "GPT & DALL·E models for text & image generation",
+    usedBy: ["Image Generator (Text-to-Image)", "Smart Style Suggestions"],
+    docsUrl: "https://platform.openai.com/api-keys",
+    badge: "Optional",
+  },
+  {
+    key: "replicate_api_key",
+    name: "Replicate",
+    description: "Virtual try-on models (IDM-VTON, OOTDiffusion)",
+    usedBy: ["Clothes Changer", "Outfit Generator"],
+    docsUrl: "https://replicate.com/account/api-tokens",
+    badge: "Recommended",
+  },
+  {
+    key: "stability_api_key",
+    name: "Stability AI",
+    description: "Stable Diffusion for high-quality image generation",
+    usedBy: ["Background Changer", "Image Generator (Style Transfer)"],
+    docsUrl: "https://platform.stability.ai/account/keys",
+    badge: "Optional",
+  },
+  {
+    key: "huggingface_api_key",
+    name: "Hugging Face",
+    description: "Open-source model inference API",
+    usedBy: ["Fashion Photoshoot", "All tools (fallback)"],
+    docsUrl: "https://huggingface.co/settings/tokens",
+    badge: "Optional",
+  },
 ];
 
 const AISettings = () => {
@@ -51,7 +79,7 @@ const AISettings = () => {
           enabled: enabled !== undefined ? enabled : (prev[key]?.enabled || false),
         },
       }));
-      toast.success(`${key} updated`);
+      toast.success("Setting updated");
     }
   };
 
@@ -59,9 +87,76 @@ const AISettings = () => {
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-3xl font-bold text-foreground">AI Provider Settings</h1>
-        <p className="mt-1 text-muted-foreground">Configure AI API keys. Users will use these automatically — they cannot see or manage keys.</p>
+        <p className="mt-1 text-muted-foreground">Configure API keys for AI-powered tools. Users cannot see or access these keys.</p>
       </div>
 
+      {/* Built-in AI Info */}
+      <Card className="border-primary/20 bg-primary/5">
+        <CardContent className="flex gap-4 p-5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+            <Sparkles className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <p className="font-semibold text-foreground">Built-in AI (No Key Required)</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              All tools work out of the box using the built-in Lovable AI integration. External API keys below are <strong>optional</strong> — configure them only if you want to use a specific provider for better quality or higher limits.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Tool → Provider Reference */}
+      <Card className="border-border">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Info className="h-5 w-5 text-primary" />
+            <CardTitle className="font-serif text-lg">API Provider Reference</CardTitle>
+          </div>
+          <CardDescription>Which provider powers which tool when external keys are configured.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Tool</th>
+                  <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Recommended Provider</th>
+                  <th className="text-left py-2 font-medium text-muted-foreground">Fallback</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                <tr>
+                  <td className="py-2.5 pr-4 font-medium text-foreground">Clothes Changer</td>
+                  <td className="py-2.5 pr-4"><Badge variant="outline">Replicate</Badge></td>
+                  <td className="py-2.5 text-muted-foreground">Built-in AI</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-4 font-medium text-foreground">Outfit Generator</td>
+                  <td className="py-2.5 pr-4"><Badge variant="outline">Replicate</Badge></td>
+                  <td className="py-2.5 text-muted-foreground">Built-in AI</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-4 font-medium text-foreground">Background Changer</td>
+                  <td className="py-2.5 pr-4"><Badge variant="outline">Stability AI</Badge></td>
+                  <td className="py-2.5 text-muted-foreground">Built-in AI</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-4 font-medium text-foreground">Fashion Photoshoot</td>
+                  <td className="py-2.5 pr-4"><Badge variant="outline">Hugging Face</Badge></td>
+                  <td className="py-2.5 text-muted-foreground">Built-in AI</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-4 font-medium text-foreground">Image Generator</td>
+                  <td className="py-2.5 pr-4"><Badge variant="outline">OpenAI / Stability</Badge></td>
+                  <td className="py-2.5 text-muted-foreground">Built-in AI</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Provider Cards */}
       <div className="space-y-4">
         {providers.map((p) => {
           const s = settings[p.key] || { value: "", enabled: false };
@@ -70,13 +165,14 @@ const AISettings = () => {
               <CardContent className="p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 font-bold text-primary text-sm">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 font-bold text-primary text-sm font-display">
                       {p.name[0]}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <p className="font-medium text-foreground">{p.name}</p>
-                        {s.value && <Badge variant="outline" className="text-xs">Key Set</Badge>}
+                        <Badge variant={p.badge === "Recommended" ? "default" : "secondary"} className="text-[10px]">{p.badge}</Badge>
+                        {s.value && <Badge variant="outline" className="text-[10px]">Key Set</Badge>}
                       </div>
                       <p className="text-xs text-muted-foreground">{p.description}</p>
                     </div>
@@ -86,6 +182,15 @@ const AISettings = () => {
                     onCheckedChange={(checked) => updateSetting(p.key, undefined, checked)}
                   />
                 </div>
+
+                {/* Tools this provider powers */}
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="text-[10px] font-display uppercase tracking-wider text-muted-foreground mr-1">Powers:</span>
+                  {p.usedBy.map((tool) => (
+                    <span key={tool} className="text-[10px] rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{tool}</span>
+                  ))}
+                </div>
+
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <Input
@@ -115,6 +220,13 @@ const AISettings = () => {
                     {saving === p.key ? "Saving..." : "Save"}
                   </Button>
                 </div>
+
+                <p className="text-[11px] text-muted-foreground">
+                  Get your API key at{" "}
+                  <a href={p.docsUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                    {p.docsUrl.replace("https://", "")}
+                  </a>
+                </p>
               </CardContent>
             </Card>
           );

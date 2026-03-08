@@ -23,14 +23,14 @@ const features = [
   {
     icon: Camera,
     title: "Fashion Photoshoot",
-    description: "Transform casual photos into professional model-quality fashion images with AI enhancement.",
-    badge: "New",
+    description: "Transform casual photos into model-quality shoots with AI poses, lighting presets, and editorial styles.",
+    badge: "Upgraded",
   },
   {
     icon: Wand2,
-    title: "Smart Style Suggestions",
-    description: "AI analyzes your photo and suggests trending outfits and color palettes that complement you.",
-    badge: null,
+    title: "AI Image Generator",
+    description: "Create fashion imagery from text prompts or apply artistic styles like Pop Art, Cyberpunk, and Watercolor to your photos.",
+    badge: "New",
   },
   {
     icon: Zap,
