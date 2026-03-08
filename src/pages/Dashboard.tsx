@@ -24,20 +24,44 @@ const Dashboard = () => {
   const [planName, setPlanName] = useState("Free");
   const [genLimit, setGenLimit] = useState(5);
 
+  const [totalGenerations, setTotalGenerations] = useState(0);
+
+  const fetchSubscription = async () => {
+    if (!user) return;
+    const { data } = await supabase.from("user_subscriptions").select("*, plans(*)").eq("user_id", user.id).maybeSingle();
+    if (data) {
+      setSubscription(data);
+      setPlanName((data as any).plans?.name || "Free");
+      setGenLimit((data as any).plans?.generation_limit || 5);
+    }
+  };
+
+  const fetchGenerations = async () => {
+    if (!user) return;
+    const { count } = await supabase.from("generations").select("id", { count: "exact", head: true }).eq("user_id", user.id);
+    setTotalGenerations(count || 0);
+
+    const { data } = await supabase.from("generations").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10);
+    if (data) setGenerations(data);
+  };
+
   useEffect(() => {
     if (!user) return;
+    fetchSubscription();
+    fetchGenerations();
 
-    supabase.from("user_subscriptions").select("*, plans(*)").eq("user_id", user.id).maybeSingle().then(({ data }) => {
-      if (data) {
-        setSubscription(data);
-        setPlanName((data as any).plans?.name || "Free");
-        setGenLimit((data as any).plans?.generation_limit || 5);
-      }
-    });
+    // Realtime subscription for live usage updates
+    const subChannel = supabase
+      .channel('dashboard-sub')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_subscriptions', filter: `user_id=eq.${user.id}` }, () => {
+        fetchSubscription();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'generations', filter: `user_id=eq.${user.id}` }, () => {
+        fetchGenerations();
+      })
+      .subscribe();
 
-    supabase.from("generations").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10).then(({ data }) => {
-      if (data) setGenerations(data);
-    });
+    return () => { supabase.removeChannel(subChannel); };
   }, [user]);
 
   const gensUsed = subscription?.generations_used || 0;
