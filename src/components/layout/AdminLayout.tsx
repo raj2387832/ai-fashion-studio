@@ -14,6 +14,7 @@ const adminLinks = [
   { label: "AI Providers", href: "/admin/ai-settings", icon: Settings },
   { label: "Content", href: "/admin/content", icon: Package },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
+  { label: "Watermark", href: "/admin/watermark", icon: Droplets },
 ];
 
 export const AdminLayout = () => {

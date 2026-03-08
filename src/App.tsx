@@ -89,6 +89,7 @@ const App = () => (
                 <Route path="/admin/ai-settings" element={<AISettings />} />
                 <Route path="/admin/content" element={<ContentManagement />} />
                 <Route path="/admin/analytics" element={<Analytics />} />
+                <Route path="/admin/watermark" element={<WatermarkSettings />} />
               </Route>
 
               <Route path="*" element={<NotFound />} />
