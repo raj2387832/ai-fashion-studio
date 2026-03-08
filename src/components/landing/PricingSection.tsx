@@ -4,17 +4,24 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Check, Sparkles, Crown, Gem } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
 
 const planIcons: Record<string, any> = { Free: Sparkles, Basic: Crown, Pro: Gem };
 
 export const PricingSection = () => {
   const [plans, setPlans] = useState<any[]>([]);
+  const [annual, setAnnual] = useState(false);
 
   useEffect(() => {
     supabase.from("plans").select("*").eq("is_active", true).order("price").then(({ data }) => {
       if (data) setPlans(data);
     });
   }, []);
+
+  const getPrice = (monthlyPrice: number) => {
+    if (monthlyPrice === 0) return 0;
+    return annual ? +(monthlyPrice * 0.8).toFixed(2) : monthlyPrice;
+  };
 
   return (
     <section id="pricing" className="relative py-24 lg:py-36 overflow-hidden">
@@ -35,6 +42,35 @@ export const PricingSection = () => {
           <p className="mt-6 text-lg text-muted-foreground">
             Start free, upgrade when you need more. No hidden fees.
           </p>
+
+          {/* Annual/Monthly Toggle */}
+          <div className="mt-8 flex items-center justify-center gap-3">
+            <span className={cn("text-sm font-medium transition-colors", !annual ? "text-foreground" : "text-muted-foreground")}>Monthly</span>
+            <button
+              onClick={() => setAnnual(!annual)}
+              className={cn(
+                "relative inline-flex h-7 w-[52px] items-center rounded-full transition-colors duration-300",
+                annual ? "bg-primary" : "bg-muted"
+              )}
+            >
+              <span className={cn(
+                "inline-block h-5 w-5 rounded-full bg-white shadow-md transition-transform duration-300",
+                annual ? "translate-x-[28px]" : "translate-x-[4px]"
+              )} />
+            </button>
+            <span className={cn("text-sm font-medium transition-colors", annual ? "text-foreground" : "text-muted-foreground")}>
+              Annual
+            </span>
+            {annual && (
+              <motion.span
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary"
+              >
+                Save 20%
+              </motion.span>
+            )}
+          </div>
         </motion.div>
 
         <div className="grid gap-6 md:grid-cols-3 items-start max-w-5xl mx-auto">
@@ -42,6 +78,7 @@ export const PricingSection = () => {
             const isPopular = plan.name === "Basic";
             const Icon = planIcons[plan.name] || Sparkles;
             const features = (plan.features as string[]) || [];
+            const displayPrice = getPrice(plan.price);
 
             return (
               <motion.div
@@ -76,12 +113,15 @@ export const PricingSection = () => {
                 <h3 className="font-serif text-2xl font-bold text-foreground">{plan.name}</h3>
                 <div className="mt-4 flex items-baseline gap-1">
                   <span className="text-5xl font-bold tracking-tight text-foreground font-serif">
-                    ${plan.price}
+                    ${displayPrice}
                   </span>
                   <span className="text-muted-foreground font-display text-sm">
-                    {plan.price === 0 ? "forever" : "/month"}
+                    {plan.price === 0 ? "forever" : annual ? "/mo · billed yearly" : "/month"}
                   </span>
                 </div>
+                {annual && plan.price > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground line-through">${plan.price}/month</p>
+                )}
                 <p className="mt-3 text-sm text-muted-foreground">
                   {plan.generation_limit} generations/month
                 </p>

@@ -21,6 +21,7 @@ const Billing = () => {
   const [plans, setPlans] = useState<any[]>([]);
   const [subscription, setSubscription] = useState<any>(null);
   const [currentPlan, setCurrentPlan] = useState<any>(null);
+  const [annual, setAnnual] = useState(false);
 
   useEffect(() => {
     supabase.from("plans").select("*").eq("is_active", true).order("price").then(({ data }) => {
@@ -39,7 +40,12 @@ const Billing = () => {
 
   const handleSelectPlan = (planId: string, planName: string) => {
     if (currentPlan?.id === planId) return;
-    toast.info(`Stripe checkout for "${planName}" will be available once the admin configures Stripe keys in the admin panel.`);
+    toast.info(`Stripe checkout for "${planName}" (${annual ? "annual" : "monthly"}) will be available once the admin configures Stripe keys in the admin panel.`);
+  };
+
+  const getPrice = (monthlyPrice: number) => {
+    if (monthlyPrice === 0) return 0;
+    return annual ? +(monthlyPrice * 0.8).toFixed(2) : monthlyPrice;
   };
 
   const usagePercent = subscription && currentPlan
@@ -132,9 +138,40 @@ const Billing = () => {
 
       {/* Plans */}
       <div>
-        <div className="flex items-center gap-2 mb-6">
-          <BarChart3 className="h-5 w-5 text-primary" />
-          <h2 className="font-serif text-2xl font-bold text-foreground">Available Plans</h2>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="h-5 w-5 text-primary" />
+            <h2 className="font-serif text-2xl font-bold text-foreground">Available Plans</h2>
+          </div>
+
+          {/* Annual/Monthly Toggle */}
+          <div className="flex items-center gap-3">
+            <span className={cn("text-sm font-medium transition-colors", !annual ? "text-foreground" : "text-muted-foreground")}>Monthly</span>
+            <button
+              onClick={() => setAnnual(!annual)}
+              className={cn(
+                "relative inline-flex h-7 w-[52px] items-center rounded-full transition-colors duration-300",
+                annual ? "bg-primary" : "bg-muted"
+              )}
+            >
+              <span className={cn(
+                "inline-block h-5 w-5 rounded-full bg-white shadow-md transition-transform duration-300",
+                annual ? "translate-x-[28px]" : "translate-x-[4px]"
+              )} />
+            </button>
+            <span className={cn("text-sm font-medium transition-colors", annual ? "text-foreground" : "text-muted-foreground")}>
+              Annual
+            </span>
+            {annual && (
+              <motion.span
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary"
+              >
+                Save 20%
+              </motion.span>
+            )}
+          </div>
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
@@ -144,6 +181,7 @@ const Billing = () => {
             const isFreePlan = plan.price === 0 && !currentPlan;
             const isPopular = plan.name === "Basic";
             const Icon = planIcons[plan.name] || Sparkles;
+            const displayPrice = getPrice(plan.price);
 
             return (
               <motion.div
@@ -180,13 +218,18 @@ const Billing = () => {
                       <CardTitle className="font-serif text-xl">{plan.name}</CardTitle>
                     </div>
                     <div className="flex items-baseline gap-1 mt-2">
-                      <span className="text-4xl font-bold text-foreground font-serif">${plan.price}</span>
-                      <span className="text-muted-foreground text-sm">{plan.price === 0 ? "forever" : "/month"}</span>
+                      <span className="text-4xl font-bold text-foreground font-serif">${displayPrice}</span>
+                      <span className="text-muted-foreground text-sm">
+                        {plan.price === 0 ? "forever" : annual ? "/mo · billed yearly" : "/month"}
+                      </span>
                     </div>
+                    {annual && plan.price > 0 && (
+                      <p className="text-xs text-muted-foreground line-through mt-1">${plan.price}/month</p>
+                    )}
                     <p className="text-sm text-muted-foreground mt-1">
                       {plan.generation_limit} generations/month
                       {plan.price > 0 && (
-                        <span className="text-primary font-medium"> · ${(plan.price / plan.generation_limit).toFixed(2)}/gen</span>
+                        <span className="text-primary font-medium"> · ${(displayPrice / plan.generation_limit).toFixed(2)}/gen</span>
                       )}
                     </p>
                   </CardHeader>
