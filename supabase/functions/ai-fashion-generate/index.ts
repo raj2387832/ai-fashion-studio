@@ -39,6 +39,9 @@ serve(async (req) => {
       case "fashion-photoshoot":
         prompt = `You are a professional fashion photographer AI. Transform this casual photo into a professional ${options.style || "editorial"} fashion photoshoot image. Enhance the lighting, composition, and overall aesthetic to match a high-end fashion magazine look.`;
         break;
+      case "object-remover":
+        prompt = `You are an expert photo editor AI. I'm providing an original photo and a mask image. The mask is a black image with white areas painted over the regions I want removed. Please remove the objects/people in the white-masked areas from the original photo and fill in the background naturally, as if those objects were never there. Make the result seamless and photorealistic. Do not change anything outside the masked area.`;
+        break;
       default:
         return new Response(
           JSON.stringify({ error: "Unknown tool specified" }),
@@ -52,6 +55,12 @@ serve(async (req) => {
     // Add user's photo
     if (imageBase64) {
       contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
+    }
+
+    // Add mask image for object remover
+    if (tool === "object-remover" && options.maskBase64) {
+      contentParts.push({ type: "text", text: "The following is the mask image. White areas indicate what to remove:" });
+      contentParts.push({ type: "image_url", image_url: { url: options.maskBase64 } });
     }
 
     // Add reference style image if provided (from admin content management)
