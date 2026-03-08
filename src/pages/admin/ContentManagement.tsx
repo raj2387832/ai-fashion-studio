@@ -22,8 +22,6 @@ interface ClothingStyle {
   tool_type: string;
 }
 
-const CATEGORIES = ["Casual", "Formal", "Ethnic", "Athletic", "Outerwear", "Streetwear", "Traditional"];
-
 const TOOL_TYPES = [
   { value: "clothes-changer", label: "Clothes Changer" },
   { value: "background-changer", label: "Background Changer" },
@@ -31,6 +29,59 @@ const TOOL_TYPES = [
   { value: "image-generator", label: "Image Generator" },
   { value: "outfit-generator", label: "Outfit Generator" },
 ];
+
+// Tool-specific configuration for labels, categories, and placeholders
+const TOOL_CONFIG: Record<string, {
+  categories: string[];
+  nameLabel: string;
+  namePlaceholder: string;
+  promptLabel: string;
+  promptPlaceholder: string;
+  promptHint: string;
+}> = {
+  "clothes-changer": {
+    categories: ["Casual", "Formal", "Ethnic", "Athletic", "Outerwear", "Streetwear", "Traditional"],
+    nameLabel: "Clothing Name",
+    namePlaceholder: "e.g. Bomber Jacket, Red Saree, Leather Vest",
+    promptLabel: "Clothing Description (AI Prompt)",
+    promptPlaceholder: "A black leather bomber jacket with silver zippers, ribbed collar and cuffs, slim fit...",
+    promptHint: "Describe the clothing item in detail. The AI will generate a product image of this item and use it as a reference when applying it to the user's photo.",
+  },
+  "background-changer": {
+    categories: ["Indoor", "Outdoor", "Urban", "Nature", "Studio", "Abstract"],
+    nameLabel: "Background Name",
+    namePlaceholder: "e.g. Tropical Beach, Luxury Penthouse, Neon City",
+    promptLabel: "Background Description (AI Prompt)",
+    promptPlaceholder: "A tropical beach at sunset with palm trees, turquoise water, golden sand, warm lighting...",
+    promptHint: "Describe the background scene in detail. The AI will generate a background image and use it as a reference when replacing the user's photo background.",
+  },
+  "fashion-photoshoot": {
+    categories: ["Editorial", "Commercial", "Street", "Glamour", "Artistic", "Vintage"],
+    nameLabel: "Photoshoot Style Name",
+    namePlaceholder: "e.g. Vogue Editorial, 90s Retro, Film Noir",
+    promptLabel: "Style Description (AI Prompt)",
+    promptPlaceholder: "High-fashion editorial style with dramatic shadows, monochromatic tones, bold angular poses...",
+    promptHint: "Describe the photoshoot aesthetic. The AI will generate a mood-board style preview and use this description to transform the user's photo.",
+  },
+  "image-generator": {
+    categories: ["Fashion", "Portrait", "Conceptual", "Product", "Artistic", "Fantasy"],
+    nameLabel: "Style Name",
+    namePlaceholder: "e.g. Cyberpunk Portrait, Watercolor Art, Pop Art",
+    promptLabel: "Style Description (AI Prompt)",
+    promptPlaceholder: "Cyberpunk aesthetic with neon lighting, futuristic elements, dark background...",
+    promptHint: "Describe the image generation style. This will be used as a style reference for AI image generation.",
+  },
+  "outfit-generator": {
+    categories: ["Casual", "Formal", "Party", "Workwear", "Sporty", "Bohemian", "Vintage"],
+    nameLabel: "Outfit Style Name",
+    namePlaceholder: "e.g. Business Casual, Festival Look, Date Night",
+    promptLabel: "Outfit Description (AI Prompt)",
+    promptPlaceholder: "Smart business casual outfit with tailored blazer, fitted chinos, oxford shoes, minimalist watch...",
+    promptHint: "Describe the complete outfit look. The AI will generate a preview and use this as reference to dress the user's photo in this style.",
+  },
+};
+
+const getConfig = (toolType: string) => TOOL_CONFIG[toolType] || TOOL_CONFIG["clothes-changer"];
 
 const ContentManagement = () => {
   const [styles, setStyles] = useState<ClothingStyle[]>([]);
@@ -42,13 +93,15 @@ const ContentManagement = () => {
   const [saving, setSaving] = useState(false);
 
   const [formName, setFormName] = useState("");
-  const [formCategory, setFormCategory] = useState("Casual");
+  const [formCategory, setFormCategory] = useState("");
   const [formActive, setFormActive] = useState(false);
   const [formPrompt, setFormPrompt] = useState("");
   const [formToolType, setFormToolType] = useState("clothes-changer");
 
   const [generating, setGenerating] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+
+  const config = getConfig(formToolType);
 
   const fetchStyles = async () => {
     setLoading(true);
@@ -63,9 +116,17 @@ const ContentManagement = () => {
 
   useEffect(() => { fetchStyles(); }, []);
 
+  // Reset category when tool type changes
+  useEffect(() => {
+    const cfg = getConfig(formToolType);
+    if (!cfg.categories.includes(formCategory)) {
+      setFormCategory(cfg.categories[0] || "");
+    }
+  }, [formToolType]);
+
   const resetForm = () => {
     setFormName("");
-    setFormCategory("Casual");
+    setFormCategory(getConfig("clothes-changer").categories[0]);
     setFormActive(false);
     setFormPrompt("");
     setFormToolType("clothes-changer");
@@ -91,7 +152,7 @@ const ContentManagement = () => {
     setPreviewImage(null);
     try {
       const { data, error } = await supabase.functions.invoke("generate-style-image", {
-        body: { prompt: formPrompt.trim() },
+        body: { prompt: formPrompt.trim(), toolType: formToolType },
       });
       if (error) throw new Error(error.message);
       if (data?.error) throw new Error(data.error);
@@ -177,8 +238,12 @@ const ContentManagement = () => {
     else fetchStyles();
   };
 
-  const allCategories = ["All", ...CATEGORIES];
+  // Dynamic categories based on active tool filter
+  const activeCats = toolFilter !== "All" ? getConfig(toolFilter).categories : 
+    [...new Set(Object.values(TOOL_CONFIG).flatMap(c => c.categories))];
+  const allCategories = ["All", ...activeCats];
   const allToolFilters = ["All", ...TOOL_TYPES.map(t => t.value)];
+  
   const filtered = styles.filter(s => {
     if (filter !== "All" && s.category !== filter) return false;
     if (toolFilter !== "All" && s.tool_type !== toolFilter) return false;
@@ -192,7 +257,7 @@ const ContentManagement = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-serif text-3xl font-bold text-foreground">Content Management</h1>
-          <p className="mt-1 text-muted-foreground">Manage AI styles for all tools — generate, review, and approve.</p>
+          <p className="mt-1 text-muted-foreground">Manage AI styles for all tools — each tool has its own content type.</p>
         </div>
         <Button className="gap-2" onClick={openAdd}><Plus className="h-4 w-4" /> Add Style</Button>
       </div>
@@ -202,7 +267,7 @@ const ContentManagement = () => {
         <Label className="text-xs text-muted-foreground uppercase tracking-wider">Filter by Tool</Label>
         <div className="flex flex-wrap gap-2">
           {allToolFilters.map(t => (
-            <Button key={t} variant={toolFilter === t ? "default" : "outline"} size="sm" onClick={() => setToolFilter(t)}>
+            <Button key={t} variant={toolFilter === t ? "default" : "outline"} size="sm" onClick={() => { setToolFilter(t); setFilter("All"); }}>
               {t === "All" ? "All Tools" : getToolLabel(t)}
             </Button>
           ))}
@@ -268,31 +333,39 @@ const ContentManagement = () => {
           <div className="grid gap-6 md:grid-cols-2 py-2">
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label>Tool</Label>
+                <Label>Tool Type</Label>
                 <Select value={formToolType} onValueChange={setFormToolType}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {TOOL_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
+                <p className="text-[11px] text-muted-foreground">
+                  {formToolType === "clothes-changer" && "Creates a clothing item that users can virtually try on."}
+                  {formToolType === "background-changer" && "Creates a background scene to replace behind the user."}
+                  {formToolType === "fashion-photoshoot" && "Creates a photoshoot style/aesthetic for the user's photo."}
+                  {formToolType === "image-generator" && "Creates an art style for AI image generation."}
+                  {formToolType === "outfit-generator" && "Creates a complete outfit look for the user to try."}
+                </p>
               </div>
               <div className="space-y-2">
-                <Label>Style Name</Label>
-                <Input value={formName} onChange={e => setFormName(e.target.value)} placeholder="e.g. Bomber Jacket" />
+                <Label>{config.nameLabel}</Label>
+                <Input value={formName} onChange={e => setFormName(e.target.value)} placeholder={config.namePlaceholder} />
               </div>
               <div className="space-y-2">
                 <Label>Category</Label>
                 <Select value={formCategory} onValueChange={setFormCategory}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  <SelectContent>{config.categories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>AI Prompt</Label>
-                <Textarea value={formPrompt} onChange={e => setFormPrompt(e.target.value)} placeholder="Describe the style in detail..." rows={3} />
+                <Label>{config.promptLabel}</Label>
+                <Textarea value={formPrompt} onChange={e => setFormPrompt(e.target.value)} placeholder={config.promptPlaceholder} rows={3} />
+                <p className="text-[11px] text-muted-foreground">{config.promptHint}</p>
               </div>
               <Button onClick={handleGenerate} disabled={generating || !formPrompt.trim()} className="w-full gap-2" variant="secondary">
-                {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="h-4 w-4" /> Generate with AI</>}
+                {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="h-4 w-4" /> Generate Preview Image</>}
               </Button>
               <div className="flex items-center justify-between pt-2">
                 <Label>Approve & make visible</Label>
@@ -322,7 +395,7 @@ const ContentManagement = () => {
                 </div>
               ) : (
                 <div className="aspect-square rounded-lg border-2 border-dashed border-border flex items-center justify-center">
-                  <p className="text-sm text-muted-foreground text-center px-4">Enter a prompt and generate an image</p>
+                  <p className="text-sm text-muted-foreground text-center px-4">Enter a prompt and generate a preview</p>
                 </div>
               )}
             </div>

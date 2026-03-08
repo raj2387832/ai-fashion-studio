@@ -20,7 +20,7 @@ serve(async (req) => {
       );
     }
 
-    const { prompt } = await req.json();
+    const { prompt, toolType } = await req.json();
 
     if (!prompt || typeof prompt !== "string") {
       return new Response(
@@ -29,7 +29,26 @@ serve(async (req) => {
       );
     }
 
-    const fullPrompt = `Generate a high-quality product image of a clothing item on a clean white background. The clothing item is: ${prompt}. Show only the clothing item, no person wearing it. Professional e-commerce style product photography, centered, well-lit, detailed fabric texture visible.`;
+    // Build tool-specific image generation prompt
+    let fullPrompt: string;
+    switch (toolType) {
+      case "background-changer":
+        fullPrompt = `Generate a high-quality photograph of a scene/environment for use as a photo background. The scene is: ${prompt}. Show ONLY the environment/background — no people, no mannequins. Professional wide-angle photography, suitable as a backdrop for portrait photography. Beautiful composition, rich colors, high resolution.`;
+        break;
+      case "fashion-photoshoot":
+        fullPrompt = `Generate a mood board or aesthetic reference image representing this photoshoot style: ${prompt}. Show the lighting, color palette, and visual tone of this photography style. Think editorial fashion magazine — show the atmosphere and mood, not specific clothing. Abstract, artistic, evocative. No text or labels.`;
+        break;
+      case "image-generator":
+        fullPrompt = `Generate a sample artwork in this artistic style: ${prompt}. Show the visual style, color palette, and aesthetic clearly. This will be used as a style reference thumbnail. Make it visually striking and representative of the style.`;
+        break;
+      case "outfit-generator":
+        fullPrompt = `Generate a high-quality fashion flat lay or styled outfit image showing: ${prompt}. Display the complete outfit laid out neatly — all clothing pieces, shoes, and accessories arranged together. Professional e-commerce style, clean background, well-lit. No person wearing the clothes, just the outfit arranged attractively.`;
+        break;
+      case "clothes-changer":
+      default:
+        fullPrompt = `Generate a high-quality product image of a clothing item on a clean white background. The clothing item is: ${prompt}. Show only the clothing item, no person wearing it. Professional e-commerce style product photography, centered, well-lit, detailed fabric texture visible.`;
+        break;
+    }
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
