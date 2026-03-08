@@ -141,6 +141,7 @@ const Billing = () => {
           {plans.map((plan, i) => {
             const features = (plan.features as string[]) || [];
             const isCurrent = currentPlan?.id === plan.id;
+            const isFreePlan = plan.price === 0 && !currentPlan;
             const isPopular = plan.name === "Basic";
             const Icon = planIcons[plan.name] || Sparkles;
 
@@ -208,14 +209,14 @@ const Billing = () => {
                     <Button
                       className={cn(
                         "w-full mt-6 h-11 rounded-xl font-semibold transition-all",
-                        isPopular && !isCurrent && "shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-[1.02]",
-                        !isPopular && !isCurrent && "hover:scale-[1.02]"
+                        isPopular && !isCurrent && !isFreePlan && "shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-[1.02]",
+                        !isPopular && !isCurrent && !isFreePlan && "hover:scale-[1.02]"
                       )}
-                      variant={isCurrent ? "outline" : isPopular ? "default" : "outline"}
-                      disabled={isCurrent}
+                      variant={isCurrent || isFreePlan ? "outline" : isPopular ? "default" : "outline"}
+                      disabled={isCurrent || isFreePlan}
                       onClick={() => handleSelectPlan(plan.id, plan.name)}
                     >
-                      {isCurrent ? "Current Plan" : plan.price === 0 ? "Downgrade to Free" : `Upgrade to ${plan.name}`}
+                      {isCurrent ? "Current Plan" : isFreePlan ? "Current Plan" : `Upgrade to ${plan.name}`}
                     </Button>
                   </CardContent>
                 </Card>
