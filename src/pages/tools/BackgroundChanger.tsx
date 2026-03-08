@@ -9,6 +9,19 @@ import { downloadImage } from "@/lib/download";
 import { aiGenerate } from "@/lib/ai-generate";
 import { supabase } from "@/integrations/supabase/client";
 
+import bgStudio from "@/assets/bg-studio.jpg";
+import bgStreet from "@/assets/bg-street.jpg";
+import bgBeach from "@/assets/bg-beach.jpg";
+import bgLuxury from "@/assets/bg-luxury.jpg";
+import bgNature from "@/assets/bg-nature.jpg";
+import bgUrban from "@/assets/bg-urban.jpg";
+import bgCafe from "@/assets/bg-cafe.jpg";
+import bgGarden from "@/assets/bg-garden.jpg";
+import bgMountain from "@/assets/bg-mountain.jpg";
+import bgRunway from "@/assets/bg-runway.jpg";
+import bgRooftop from "@/assets/bg-rooftop.jpg";
+import bgGallery from "@/assets/bg-gallery.jpg";
+
 interface StyleOption {
   id: string;
   name: string;
@@ -17,18 +30,18 @@ interface StyleOption {
 }
 
 const fallbackBackgrounds = [
-  { id: "studio", label: "Studio", emoji: "🎬" },
-  { id: "street", label: "Street", emoji: "🏙️" },
-  { id: "beach", label: "Beach", emoji: "🏖️" },
-  { id: "luxury", label: "Luxury Interior", emoji: "🏛️" },
-  { id: "nature", label: "Nature", emoji: "🌿" },
-  { id: "urban", label: "Urban Night", emoji: "🌃" },
-  { id: "cafe", label: "Café", emoji: "☕" },
-  { id: "garden", label: "Garden", emoji: "🌸" },
-  { id: "mountain", label: "Mountain", emoji: "🏔️" },
-  { id: "runway", label: "Runway", emoji: "✨" },
-  { id: "rooftop", label: "Rooftop", emoji: "🌇" },
-  { id: "art-gallery", label: "Art Gallery", emoji: "🎨" },
+  { id: "studio", label: "Studio", image: bgStudio },
+  { id: "street", label: "Street", image: bgStreet },
+  { id: "beach", label: "Beach", image: bgBeach },
+  { id: "luxury", label: "Luxury Interior", image: bgLuxury },
+  { id: "nature", label: "Nature", image: bgNature },
+  { id: "urban", label: "Urban Night", image: bgUrban },
+  { id: "cafe", label: "Café", image: bgCafe },
+  { id: "garden", label: "Garden", image: bgGarden },
+  { id: "mountain", label: "Mountain", image: bgMountain },
+  { id: "runway", label: "Runway", image: bgRunway },
+  { id: "rooftop", label: "Rooftop", image: bgRooftop },
+  { id: "art-gallery", label: "Art Gallery", image: bgGallery },
 ];
 
 const BackgroundChanger = () => {
@@ -137,11 +150,11 @@ const BackgroundChanger = () => {
                 <div className="grid grid-cols-3 gap-2">
                   {fallbackBackgrounds.map(bg => (
                     <button key={bg.id} onClick={() => setSelectedBg(bg.id)}
-                      className={cn("flex flex-col items-center gap-1 rounded-lg border p-3 transition-all",
+                      className={cn("flex flex-col items-center gap-1 rounded-lg border p-2 transition-all overflow-hidden",
                         selectedBg === bg.id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
                       )}>
-                      <div className="h-12 w-full rounded-md bg-muted flex items-center justify-center text-2xl">{bg.emoji}</div>
-                      <span className="text-xs font-medium text-foreground">{bg.label}</span>
+                      <img src={bg.image} alt={bg.label} className="w-full aspect-square rounded object-cover" />
+                      <span className="text-xs font-medium text-foreground truncate w-full text-center">{bg.label}</span>
                     </button>
                   ))}
                 </div>
