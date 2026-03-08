@@ -130,7 +130,7 @@ const Dashboard = () => {
               </div>
               <div>
                 <p className="text-xs font-display uppercase tracking-[0.15em] text-muted-foreground">Total Images</p>
-                <p className="text-3xl font-bold text-foreground mt-2 font-serif">{generations.length}</p>
+                <p className="text-3xl font-bold text-foreground mt-2 font-serif">{totalGenerations}</p>
               </div>
             </CardContent>
           </Card>
