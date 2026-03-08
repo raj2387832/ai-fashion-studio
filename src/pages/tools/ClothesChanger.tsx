@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ImageUploader } from "@/components/tools/ImageUploader";
@@ -7,33 +7,46 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
 import { aiGenerate } from "@/lib/ai-generate";
+import { supabase } from "@/integrations/supabase/client";
 
-const clothingTypes = [
-  { id: "tshirt", label: "T-Shirt", emoji: "👕" },
-  { id: "hoodie", label: "Hoodie", emoji: "🧥" },
-  { id: "suit", label: "Suit", emoji: "🤵" },
-  { id: "dress", label: "Dress", emoji: "👗" },
-  { id: "saree", label: "Saree", emoji: "🥻" },
-  { id: "sportswear", label: "Sportswear", emoji: "🏃" },
-  { id: "jacket", label: "Jacket", emoji: "🧥" },
-  { id: "formal", label: "Formal Shirt", emoji: "👔" },
-];
+interface ClothingStyle {
+  id: string;
+  name: string;
+  category: string;
+  image_url: string | null;
+}
 
 const ClothesChanger = () => {
   const [image, setImage] = useState<string | null>(null);
   const [selectedClothing, setSelectedClothing] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [styles, setStyles] = useState<ClothingStyle[]>([]);
+  const [loadingStyles, setLoadingStyles] = useState(true);
+
+  useEffect(() => {
+    const fetchStyles = async () => {
+      const { data } = await supabase
+        .from("clothing_styles")
+        .select("id, name, category, image_url")
+        .eq("is_active", true)
+        .order("created_at", { ascending: true });
+      setStyles((data as ClothingStyle[]) || []);
+      setLoadingStyles(false);
+    };
+    fetchStyles();
+  }, []);
 
   const handleGenerate = async () => {
     if (!image) { toast.error("Please upload a photo first"); return; }
     if (!selectedClothing) { toast.error("Please select a clothing type"); return; }
     setGenerating(true);
     try {
+      const style = styles.find(s => s.id === selectedClothing);
       const images = await aiGenerate({
         tool: "clothes-changer",
         imageBase64: image,
-        options: { clothingType: clothingTypes.find(c => c.id === selectedClothing)?.label || selectedClothing },
+        options: { clothingType: style?.name || selectedClothing },
       });
       setResult(images[0] || image);
       toast.success("Outfit generated successfully!");
@@ -75,23 +88,35 @@ const ClothesChanger = () => {
               <CardTitle className="font-serif text-lg">Select Clothing</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-4 gap-2">
-                {clothingTypes.map((type) => (
-                  <button
-                    key={type.id}
-                    onClick={() => setSelectedClothing(type.id)}
-                    className={cn(
-                      "flex flex-col items-center gap-1 rounded-lg border p-3 text-center transition-all",
-                      selectedClothing === type.id
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border hover:border-primary/30 text-muted-foreground"
-                    )}
-                  >
-                    <span className="text-2xl">{type.emoji}</span>
-                    <span className="text-xs font-medium">{type.label}</span>
-                  </button>
-                ))}
-              </div>
+              {loadingStyles ? (
+                <div className="flex justify-center py-6">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : styles.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">No styles available yet.</p>
+              ) : (
+                <div className="grid grid-cols-4 gap-2">
+                  {styles.map((style) => (
+                    <button
+                      key={style.id}
+                      onClick={() => setSelectedClothing(style.id)}
+                      className={cn(
+                        "flex flex-col items-center gap-1 rounded-lg border p-2 text-center transition-all overflow-hidden",
+                        selectedClothing === style.id
+                          ? "border-primary bg-primary/10 text-foreground"
+                          : "border-border hover:border-primary/30 text-muted-foreground"
+                      )}
+                    >
+                      {style.image_url ? (
+                        <img src={style.image_url} alt={style.name} className="w-full aspect-square rounded object-cover" />
+                      ) : (
+                        <div className="w-full aspect-square rounded bg-muted flex items-center justify-center text-2xl">👕</div>
+                      )}
+                      <span className="text-xs font-medium truncate w-full">{style.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
 
