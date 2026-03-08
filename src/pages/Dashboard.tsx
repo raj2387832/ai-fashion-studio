@@ -14,6 +14,7 @@ const tools = [
   { label: "Background Changer", desc: "Replace photo backgrounds", href: "/tools/background-changer", icon: Image, gradient: "from-primary/15 to-fashion-gold/15" },
   { label: "Fashion Photoshoot", desc: "Professional AI photoshoots", href: "/tools/fashion-photoshoot", icon: Camera, gradient: "from-accent/15 to-primary/15" },
   { label: "Image Generator", desc: "Text-to-image & style transfer", href: "/tools/image-generator", icon: Wand2, gradient: "from-fashion-gold/20 to-accent/10" },
+  { label: "Object Remover", desc: "Remove unwanted objects from photos", href: "/tools/object-remover", icon: Eraser, gradient: "from-rose-500/15 to-primary/10" },
 ];
 
 const Dashboard = () => {

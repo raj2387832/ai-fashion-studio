@@ -17,12 +17,18 @@ interface StyleOption {
 }
 
 const fallbackBackgrounds = [
-  { id: "studio", label: "Studio" },
-  { id: "street", label: "Street" },
-  { id: "beach", label: "Beach" },
-  { id: "luxury", label: "Luxury Interior" },
-  { id: "nature", label: "Nature" },
-  { id: "urban", label: "Urban Night" },
+  { id: "studio", label: "Studio", emoji: "🎬" },
+  { id: "street", label: "Street", emoji: "🏙️" },
+  { id: "beach", label: "Beach", emoji: "🏖️" },
+  { id: "luxury", label: "Luxury Interior", emoji: "🏛️" },
+  { id: "nature", label: "Nature", emoji: "🌿" },
+  { id: "urban", label: "Urban Night", emoji: "🌃" },
+  { id: "cafe", label: "Café", emoji: "☕" },
+  { id: "garden", label: "Garden", emoji: "🌸" },
+  { id: "mountain", label: "Mountain", emoji: "🏔️" },
+  { id: "runway", label: "Runway", emoji: "✨" },
+  { id: "rooftop", label: "Rooftop", emoji: "🌇" },
+  { id: "art-gallery", label: "Art Gallery", emoji: "🎨" },
 ];
 
 const BackgroundChanger = () => {
