@@ -90,15 +90,19 @@ const Login = () => {
               <button
                 type="button"
                 onClick={fillDemo}
-                className="w-full rounded-xl border border-primary/20 bg-primary/5 p-3 text-left hover:bg-primary/10 transition-colors"
+                className="w-full rounded-xl border border-primary/20 bg-primary/5 p-4 text-left hover:bg-primary/10 transition-colors"
               >
                 <div className="flex items-center gap-2 text-sm font-medium text-primary">
                   <Info className="h-4 w-4" />
                   Demo Account Available
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Click to fill demo credentials: <strong>{DEMO_EMAIL}</strong>
+                <p className="text-xs text-muted-foreground mt-1.5">
+                  Click to fill demo credentials and sign in to explore the app.
                 </p>
+                <div className="mt-2 flex flex-col gap-1 rounded-lg bg-background/60 px-3 py-2 text-xs font-mono">
+                  <span><span className="text-muted-foreground">Email:</span> <span className="text-foreground font-medium">{DEMO_EMAIL}</span></span>
+                  <span><span className="text-muted-foreground">Password:</span> <span className="text-foreground font-medium">{DEMO_PASSWORD}</span></span>
+                </div>
               </button>
 
               <div className="space-y-2">

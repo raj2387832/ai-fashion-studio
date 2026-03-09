@@ -92,10 +92,16 @@ const Documentation = () => {
             <p className="mt-4 text-lg text-muted-foreground max-w-2xl leading-relaxed">
               Everything you need to install, configure, and customize AI Fashion Studio for your business. Follow this guide to get your SaaS platform running in minutes.
             </p>
-            <div className="mt-6">
+            <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
               <Button onClick={() => { enterDemo(); navigate("/admin"); }} className="rounded-xl gap-2 shadow-md shadow-primary/20">
                 <Sparkles className="h-4 w-4" /> Try Live Admin Demo
               </Button>
+              <div className="rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm">
+                <span className="text-muted-foreground">Demo login: </span>
+                <span className="font-mono font-medium text-foreground">demo@aifashionstudio.com</span>
+                <span className="text-muted-foreground mx-1.5">·</span>
+                <span className="font-mono font-medium text-foreground">demo123456</span>
+              </div>
             </div>
           </motion.div>
         </div>
