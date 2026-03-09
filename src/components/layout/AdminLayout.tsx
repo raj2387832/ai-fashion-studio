@@ -5,13 +5,18 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDemo } from "@/contexts/DemoContext";
+import { DemoBanner } from "@/components/DemoBanner";
 import { cn } from "@/lib/utils";
 
 const AdminLayout = () => {
   const location = useLocation();
   const { isOwner } = useAuth();
+  const { isDemo } = useDemo();
 
-  // All links visible to owner; admins only see Users, Content, Analytics, Promo Codes
+  // In demo mode show all links
+  const showAll = isOwner || isDemo;
+
   const adminLinks = [
     { label: "Overview", href: "/admin", icon: LayoutDashboard, ownerOnly: false },
     { label: "Users", href: "/admin/users", icon: Users, ownerOnly: false },
@@ -24,18 +29,27 @@ const AdminLayout = () => {
     { label: "Watermark", href: "/admin/watermark", icon: Droplets, ownerOnly: true },
   ];
 
-  const visibleLinks = adminLinks.filter((l) => !l.ownerOnly || isOwner);
+  const visibleLinks = adminLinks.filter((l) => !l.ownerOnly || showAll);
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card">
+      <DemoBanner />
+
+      <aside className={cn(
+        "fixed left-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card",
+        isDemo ? "top-10" : "top-0"
+      )}>
         <div className="flex h-16 items-center gap-2 border-b border-border px-4">
           <Shield className="h-5 w-5 text-accent" />
           <span className="font-serif text-lg font-bold text-foreground">Admin Panel</span>
-          {isOwner && <span className="ml-auto text-[10px] font-medium uppercase tracking-wider text-accent">Owner</span>}
+          {isDemo ? (
+            <span className="ml-auto text-[10px] font-medium uppercase tracking-wider text-primary">Demo</span>
+          ) : isOwner ? (
+            <span className="ml-auto text-[10px] font-medium uppercase tracking-wider text-accent">Owner</span>
+          ) : null}
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
           {visibleLinks.map((link) => {
             const active = location.pathname === link.href;
             return (
@@ -59,14 +73,14 @@ const AdminLayout = () => {
             <span className="text-xs text-muted-foreground">Theme</span>
             <ThemeToggle />
           </div>
-          <Link to="/dashboard" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted">
+          <Link to={isDemo ? "/" : "/dashboard"} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted">
             <ChevronLeft className="h-4 w-4" />
-            Back to App
+            {isDemo ? "Exit Demo" : "Back to App"}
           </Link>
         </div>
       </aside>
 
-      <main className="ml-64 flex-1 p-6 lg:p-8">
+      <main className={cn("ml-64 flex-1 p-6 lg:p-8", isDemo && "mt-10")}>
         <Outlet />
       </main>
     </div>
