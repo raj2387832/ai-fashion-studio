@@ -97,7 +97,7 @@ STRICT RULES:
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: tool === "object-remover" ? "google/gemini-2.5-flash-image" : "google/gemini-3-pro-image-preview",
+        model: tool === "object-remover" ? "google/gemini-3-pro-image-preview" : "google/gemini-3-pro-image-preview",
         messages,
         modalities: ["image", "text"],
       }),
