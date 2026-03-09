@@ -36,13 +36,20 @@ const UserManagement = () => {
 
   const fetchUsers = async () => {
     setLoading(true);
-    const { data, error } = await supabase.functions.invoke("admin-manage-user", {
-      body: { action: "list" },
-    });
-    if (error) {
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: { action: "list" },
+      });
+      if (error) {
+        console.error("Edge function error:", error);
+        toast.error("Failed to load users");
+      } else {
+        const parsed = typeof data === "string" ? JSON.parse(data) : data;
+        setUsers(parsed?.users || []);
+      }
+    } catch (err) {
+      console.error("Fetch users error:", err);
       toast.error("Failed to load users");
-    } else {
-      setUsers(data.users || []);
     }
     setLoading(false);
   };
