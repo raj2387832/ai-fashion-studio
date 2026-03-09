@@ -24,6 +24,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Billing = lazy(() => import("./pages/Billing"));
 const GenerationHistory = lazy(() => import("./pages/GenerationHistory"));
+const RedeemPromo = lazy(() => import("./pages/RedeemPromo"));
 
 // AI Tools
 const ClothesChanger = lazy(() => import("./pages/tools/ClothesChanger"));
