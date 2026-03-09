@@ -76,7 +76,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gemini-2.5-flash-preview-image-generation",
+        model: "gemini-2.5-flash-image",
         messages: [{ role: "user", content: fullPrompt }],
         modalities: ["image", "text"],
       }),
