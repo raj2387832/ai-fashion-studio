@@ -94,7 +94,11 @@ serve(async (req) => {
       const refInstruction = tool === "clothes-changer"
         ? "REFERENCE CLOTHING IMAGE BELOW — This is the EXACT garment the person must wear. Replicate this clothing item precisely: same color, pattern, fabric texture, neckline, sleeves, and overall design. Do NOT deviate from this reference:"
         : tool === "background-changer"
-        ? "The following reference image shows the desired background style. Match this background environment:"
+        ? "REFERENCE BACKGROUND IMAGE BELOW — This is the EXACT environment/setting to use. Replicate this background precisely: same location type, lighting, colors, depth, and atmosphere. Place the person naturally in this environment:"
+        : tool === "outfit-generator"
+        ? "REFERENCE OUTFIT IMAGE BELOW — This is the EXACT outfit the person must wear. Replicate this outfit precisely: same garments, colors, patterns, fabrics, and styling. Do NOT deviate from this reference:"
+        : tool === "fashion-photoshoot"
+        ? "REFERENCE STYLE IMAGE BELOW — This is the EXACT photographic style to replicate. Match this lighting setup, color grading, mood, composition style, and artistic direction precisely:"
         : "The following reference image shows the desired style/aesthetic. Use it as visual reference:";
       contentParts.push({ type: "text", text: refInstruction });
       contentParts.push({ type: "image_url", image_url: { url: options.referenceImage } });
