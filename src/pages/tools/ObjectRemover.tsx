@@ -138,11 +138,11 @@ const ObjectRemover = () => {
 
     setGenerating(true);
     try {
-      const maskDataUrl = getMaskDataUrl();
+      const overlayDataUrl = getOverlayDataUrl();
       const images = await aiGenerate({
         tool: "object-remover",
         imageBase64: image,
-        options: { maskBase64: maskDataUrl },
+        options: { overlayBase64: overlayDataUrl },
       });
       setResult(images[0] || null);
       if (images[0]) toast.success("Object removed successfully!");
