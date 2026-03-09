@@ -54,6 +54,7 @@ const AISettings = () => {
 
   const handleSave = async () => {
     if (!apiKey.trim()) { toast.error("Please enter an API key"); return; }
+    if (guardDemo("Saving API key")) return;
     setSaving(true);
     const { error } = await supabase
       .from("admin_settings")
