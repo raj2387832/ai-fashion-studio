@@ -8,6 +8,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useDemo } from "@/contexts/DemoContext";
 import { DemoBanner } from "@/components/DemoBanner";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { useCallback } from "react";
 
 const AdminLayout = () => {
   const location = useLocation();
