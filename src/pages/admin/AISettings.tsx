@@ -31,6 +31,12 @@ const AISettings = () => {
   const [isConfigured, setIsConfigured] = useState(false);
 
   useEffect(() => {
+    if (isDemo) {
+      setApiKey("AIzaSy•••••••••••••••••••••••••RE");
+      setIsConfigured(true);
+      setLoading(false);
+      return;
+    }
     const load = async () => {
       const { data } = await supabase
         .from("admin_settings")
@@ -44,7 +50,7 @@ const AISettings = () => {
       setLoading(false);
     };
     load();
-  }, []);
+  }, [isDemo]);
 
   const handleSave = async () => {
     if (!apiKey.trim()) { toast.error("Please enter an API key"); return; }
