@@ -20,6 +20,7 @@ const sidebarLinks = [
   { label: "Image Generator", href: "/tools/image-generator", icon: Wand2 },
   { label: "Object Remover", href: "/tools/object-remover", icon: Eraser },
   { label: "History", href: "/history", icon: History },
+  { label: "Redeem Code", href: "/redeem", icon: Sparkles },
   { label: "Billing", href: "/billing", icon: CreditCard },
   { label: "Profile", href: "/profile", icon: User },
 ];

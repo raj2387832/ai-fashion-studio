@@ -4,9 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Sparkles, Eye, EyeOff, Shirt, Palette, Camera } from "lucide-react";
+import { Sparkles, Eye, EyeOff, Shirt, Palette, Camera, Info } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+
+const DEMO_EMAIL = "demo@aifashionstudio.com";
+const DEMO_PASSWORD = "demo123456";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -28,6 +31,12 @@ const Login = () => {
       toast.success("Welcome back!");
       navigate("/dashboard");
     }
+  };
+
+  const fillDemo = () => {
+    setEmail(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
+    toast.info("Demo credentials filled. Click 'Sign In' to continue.");
   };
 
   return (
@@ -77,6 +86,21 @@ const Login = () => {
           </CardHeader>
           <form onSubmit={handleLogin}>
             <CardContent className="space-y-5">
+              {/* Demo Account Info */}
+              <button
+                type="button"
+                onClick={fillDemo}
+                className="w-full rounded-xl border border-primary/20 bg-primary/5 p-3 text-left hover:bg-primary/10 transition-colors"
+              >
+                <div className="flex items-center gap-2 text-sm font-medium text-primary">
+                  <Info className="h-4 w-4" />
+                  Demo Account Available
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Click to fill demo credentials: <strong>{DEMO_EMAIL}</strong>
+                </p>
+              </button>
+
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" />
