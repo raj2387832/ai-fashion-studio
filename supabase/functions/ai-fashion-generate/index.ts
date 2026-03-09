@@ -54,7 +54,7 @@ serve(async (req) => {
     let prompt = "";
     switch (tool) {
       case "clothes-changer":
-        prompt = `You are a fashion AI. Take this photo of a person and reimagine them wearing: ${options.clothingType || "a t-shirt"}. Generate a realistic fashion photo showing the person in exactly this new clothing. Keep the person's face and body proportions the same, only change the clothing to match the description precisely.`;
+        prompt = `You are a professional fashion virtual try-on AI. Your task: take the person in the provided photo and dress them EXACTLY in the clothing described below. CRITICAL RULES: 1) Keep the person's face, skin tone, hair, and body shape IDENTICAL. 2) ONLY change their clothing to EXACTLY match: "${options.clothingType || "a t-shirt"}". 3) If a reference clothing image is provided, replicate that EXACT garment — same color, pattern, fabric, cut, and style — on the person. 4) Maintain realistic lighting, shadows, and fabric draping. 5) Output a single photorealistic image.`;
         break;
       case "outfit-generator":
         prompt = options.clothingType
@@ -92,7 +92,7 @@ serve(async (req) => {
 
     if (options.referenceImage) {
       const refInstruction = tool === "clothes-changer"
-        ? "The following reference image shows the exact clothing item to apply to the person. Match this clothing as closely as possible:"
+        ? "REFERENCE CLOTHING IMAGE BELOW — This is the EXACT garment the person must wear. Replicate this clothing item precisely: same color, pattern, fabric texture, neckline, sleeves, and overall design. Do NOT deviate from this reference:"
         : tool === "background-changer"
         ? "The following reference image shows the desired background style. Match this background environment:"
         : "The following reference image shows the desired style/aesthetic. Use it as visual reference:";
@@ -123,7 +123,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: apiConfig.provider === "gemini" ? "gemini-2.0-flash-exp-image-generation" : "google/gemini-2.5-flash-image",
+        model: apiConfig.provider === "gemini" ? "gemini-2.0-flash-exp-image-generation" : "google/gemini-3-pro-image-preview",
         messages,
         modalities: ["image", "text"],
       }),
