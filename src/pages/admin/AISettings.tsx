@@ -71,6 +71,7 @@ const AISettings = () => {
   };
 
   const handleTest = async () => {
+    if (guardDemo("Testing connection")) return;
     setTesting(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-style-image", {
