@@ -26,6 +26,41 @@ async function getGeminiApiKey(): Promise<string | null> {
   return null;
 }
 
+async function fetchWithRetry(url: string, options: RequestInit, maxRetries = 3): Promise<{ response: Response; errorBody?: string }> {
+  let lastResponse: Response | null = null;
+  let lastErrorBody = "";
+
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    lastResponse = await fetch(url, options);
+
+    if (lastResponse.status !== 429) {
+      return { response: lastResponse };
+    }
+
+    // Read the error body to check if it's a permanent quota exhaustion
+    lastErrorBody = await lastResponse.text();
+
+    // Daily quota fully exhausted (limit: 0) — no point retrying
+    if (lastErrorBody.includes('"limit": 0') || lastErrorBody.includes("limit: 0")) {
+      return { response: lastResponse, errorBody: lastErrorBody };
+    }
+
+    // Transient rate limit — retry with exponential backoff + jitter
+    if (attempt < maxRetries - 1) {
+      const retryAfter = lastResponse.headers.get("Retry-After");
+      let waitMs = Math.pow(2, attempt) * 2000 + Math.random() * 1000;
+      if (retryAfter) {
+        const parsed = parseInt(retryAfter, 10);
+        if (!isNaN(parsed) && parsed > 0) waitMs = parsed * 1000;
+      }
+      console.log(`Rate limited, retrying in ${Math.round(waitMs)}ms (attempt ${attempt + 1}/${maxRetries})`);
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+
+  return { response: lastResponse!, errorBody: lastErrorBody };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -69,63 +104,37 @@ serve(async (req) => {
         break;
     }
 
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`;
-    const requestBody = JSON.stringify({
-      model: "gemini-2.5-flash-image",
-      messages: [{ role: "user", content: fullPrompt }],
-      modalities: ["image", "text"],
-    });
-
-    let response: Response | null = null;
-    const maxRetries = 3;
-    for (let attempt = 0; attempt < maxRetries; attempt++) {
-      response = await fetch(apiUrl, {
+    const { response, errorBody } = await fetchWithRetry(
+      `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`,
+      {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
-        body: requestBody,
-      });
-
-      if (response.status !== 429) break;
-
-      // Parse retry delay from response if available
-      const retryAfter = response.headers.get("Retry-After");
-      let waitMs = Math.pow(2, attempt) * 2000 + Math.random() * 1000;
-      if (retryAfter) {
-        const parsed = parseInt(retryAfter, 10);
-        if (!isNaN(parsed)) waitMs = parsed * 1000;
+        body: JSON.stringify({
+          model: "gemini-2.5-flash-image",
+          messages: [{ role: "user", content: fullPrompt }],
+          modalities: ["image", "text"],
+        }),
       }
+    );
 
-      // Check if it's a daily quota exhaustion (limit: 0) vs transient rate limit
-      try {
-        const errorBody = await response.text();
-        if (errorBody.includes('"limit": 0') || errorBody.includes('limit: 0')) {
-          // Daily quota fully exhausted - no point retrying
-          console.error("AI API daily quota exhausted:", errorBody);
-          return new Response(
-            JSON.stringify({ error: "Daily AI quota exhausted. Please wait until tomorrow or upgrade to a paid Google AI plan at https://ai.google.dev." }),
-            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-      } catch {}
-
-      if (attempt < maxRetries - 1) {
-        console.log(`Rate limited, retrying in ${Math.round(waitMs)}ms (attempt ${attempt + 1}/${maxRetries})`);
-        await new Promise(r => setTimeout(r, waitMs));
-      }
-    }
-
-    if (!response || !response.ok) {
-      if (response?.status === 429) {
+    if (!response.ok) {
+      if (response.status === 429) {
+        const isDailyExhausted = errorBody && (errorBody.includes('"limit": 0') || errorBody.includes("limit: 0"));
+        console.error("AI API rate limit:", errorBody || "no body");
         return new Response(
-          JSON.stringify({ error: "Rate limit exceeded. Please try again in a moment." }),
+          JSON.stringify({
+            error: isDailyExhausted
+              ? "Daily AI quota exhausted. Please wait until tomorrow or upgrade to a paid Google AI plan at https://ai.google.dev."
+              : "Rate limit exceeded. Please try again in a moment.",
+          }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      const errorText = response ? await response.text() : "No response";
-      console.error("AI API error:", response?.status, errorText);
+      const errText = errorBody || (await response.text());
+      console.error("AI API error:", response.status, errText);
       return new Response(
         JSON.stringify({ error: "AI generation failed. Check your API key in AI Settings." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -133,29 +142,29 @@ serve(async (req) => {
     }
 
     const data = await response.json();
-    
+
     let imageUrl = "";
-    
+
     // OpenAI-compatible format
     const choice = data.choices?.[0]?.message;
     const images = choice?.images || [];
     if (images.length > 0) {
       imageUrl = images[0]?.image_url?.url || "";
     }
-    
+
     // Fallback: check inline_data in content parts
     if (!imageUrl && choice?.content) {
       try {
-        const parts = typeof choice.content === 'string' ? [] : (choice.content || []);
+        const parts = typeof choice.content === "string" ? [] : choice.content || [];
         for (const part of parts) {
           if (part?.inline_data?.data) {
-            imageUrl = `data:${part.inline_data.mime_type || 'image/png'};base64,${part.inline_data.data}`;
+            imageUrl = `data:${part.inline_data.mime_type || "image/png"};base64,${part.inline_data.data}`;
             break;
           }
         }
       } catch {}
     }
-    
+
     // Fallback: Gemini native format
     if (!imageUrl) {
       const parts = data.candidates?.[0]?.content?.parts || [];
