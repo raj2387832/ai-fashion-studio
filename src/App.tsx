@@ -42,6 +42,7 @@ const StripeSettings = lazy(() => import("./pages/admin/StripeSettings"));
 const ContentManagement = lazy(() => import("./pages/admin/ContentManagement"));
 const Analytics = lazy(() => import("./pages/admin/Analytics"));
 const WatermarkSettings = lazy(() => import("./pages/admin/WatermarkSettings"));
+const PromoCodeManagement = lazy(() => import("./pages/admin/PromoCodeManagement"));
 
 const queryClient = new QueryClient();
 
@@ -86,6 +87,7 @@ const App = () => (
               <Route element={<AdminRoute><AdminLayout /></AdminRoute>}>
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<UserManagement />} />
+                <Route path="/admin/promo-codes" element={<PromoCodeManagement />} />
                 <Route path="/admin/plans" element={<PlanManagement />} />
                 <Route path="/admin/stripe" element={<StripeSettings />} />
                 <Route path="/admin/ai-settings" element={<AISettings />} />

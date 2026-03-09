@@ -2,10 +2,14 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
+type AppRole = "owner" | "admin" | "moderator" | "user";
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  role: AppRole;
+  isOwner: boolean;
   isAdmin: boolean;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
@@ -26,17 +30,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [role, setRole] = useState<AppRole>("user");
 
-  const checkAdmin = async (userId: string) => {
+  const isOwner = role === "owner";
+  const isAdmin = role === "admin" || role === "owner";
+
+  const checkRole = async (userId: string) => {
     try {
-      const { data } = await supabase.rpc("has_role", {
-        _user_id: userId,
-        _role: "admin",
-      });
-      setIsAdmin(!!data);
+      // Check owner first
+      const { data: ownerData } = await supabase.rpc("has_role", { _user_id: userId, _role: "owner" as any });
+      if (ownerData) { setRole("owner"); return; }
+      const { data: adminData } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+      if (adminData) { setRole("admin"); return; }
+      setRole("user");
     } catch {
-      setIsAdmin(false);
+      setRole("user");
     }
   };
 
@@ -46,9 +54,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          setTimeout(() => checkAdmin(session.user.id), 0);
+          setTimeout(() => checkRole(session.user.id), 0);
         } else {
-          setIsAdmin(false);
+          setRole("user");
         }
         setLoading(false);
       }
@@ -58,7 +66,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        checkAdmin(session.user.id);
+        checkRole(session.user.id);
       }
       setLoading(false);
     });
@@ -68,12 +76,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signUp = async (email: string, password: string, fullName: string) => {
     const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: fullName },
-        emailRedirectTo: window.location.origin,
-      },
+      email, password,
+      options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin },
     });
     return { error };
   };
@@ -85,7 +89,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signOut = async () => {
     await supabase.auth.signOut();
-    setIsAdmin(false);
+    setRole("user");
   };
 
   const resetPassword = async (email: string) => {
@@ -101,7 +105,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, isAdmin, signUp, signIn, signOut, resetPassword, updatePassword }}>
+    <AuthContext.Provider value={{ user, session, loading, role, isOwner, isAdmin, signUp, signIn, signOut, resetPassword, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );

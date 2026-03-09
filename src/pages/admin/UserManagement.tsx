@@ -3,20 +3,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, Ban, Trash2, ShieldCheck, ShieldOff, Unlock } from "lucide-react";
+import { Search, Ban, Trash2, ShieldCheck, ShieldOff, Unlock, Crown } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 interface ManagedUser {
@@ -29,7 +22,7 @@ interface ManagedUser {
 }
 
 const UserManagement = () => {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, isOwner } = useAuth();
   const [search, setSearch] = useState("");
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,14 +34,12 @@ const UserManagement = () => {
         body: { action: "list" },
       });
       if (error) {
-        console.error("Edge function error:", error);
         toast.error("Failed to load users");
       } else {
         const parsed = typeof data === "string" ? JSON.parse(data) : data;
         setUsers(parsed?.users || []);
       }
-    } catch (err) {
-      console.error("Fetch users error:", err);
+    } catch {
       toast.error("Failed to load users");
     }
     setLoading(false);
@@ -57,7 +48,7 @@ const UserManagement = () => {
   useEffect(() => { fetchUsers(); }, []);
 
   const handleAction = async (action: string, targetId: string, label: string) => {
-    if (targetId === currentUser?.id && (action === "suspend" || action === "delete" || action === "demote")) {
+    if (targetId === currentUser?.id) {
       toast.error("You cannot perform this action on yourself.");
       return;
     }
@@ -76,6 +67,12 @@ const UserManagement = () => {
     (u.full_name || "").toLowerCase().includes(search.toLowerCase()) ||
     (u.email || "").toLowerCase().includes(search.toLowerCase())
   );
+
+  const getRoleBadge = (role: string) => {
+    if (role === "owner") return <Badge className="bg-accent text-accent-foreground"><Crown className="mr-1 h-3 w-3" />Owner</Badge>;
+    if (role === "admin") return <Badge variant="default">Admin</Badge>;
+    return <Badge variant="secondary">User</Badge>;
+  };
 
   return (
     <div className="space-y-6">
@@ -117,65 +114,67 @@ const UserManagement = () => {
                         <p className="font-medium text-foreground">{u.full_name || "No name"}</p>
                         <p className="text-xs text-muted-foreground">{u.email}</p>
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge variant={u.role === "admin" ? "default" : "secondary"}>{u.role}</Badge>
-                      </td>
+                      <td className="px-4 py-3">{getRoleBadge(u.role)}</td>
                       <td className="px-4 py-3">
                         {u.banned ? (
                           <Badge variant="destructive">Suspended</Badge>
                         ) : (
-                          <Badge variant="outline" className="text-green-600 border-green-600">Active</Badge>
+                          <Badge variant="outline" className="border-green-600/50 text-green-600">Active</Badge>
                         )}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-1">
-                          {u.role !== "admin" ? (
+                          {/* Only owner can promote/demote admins */}
+                          {isOwner && u.role === "user" && (
                             <Button variant="ghost" size="icon" className="h-8 w-8" title="Promote to Admin"
                               onClick={() => handleAction("promote", u.id, "Promote to admin")}>
                               <ShieldCheck className="h-4 w-4" />
                             </Button>
-                          ) : u.id !== currentUser?.id ? (
+                          )}
+                          {isOwner && u.role === "admin" && (
                             <Button variant="ghost" size="icon" className="h-8 w-8" title="Remove Admin"
                               onClick={() => handleAction("demote", u.id, "Remove admin role")}>
                               <ShieldOff className="h-4 w-4" />
                             </Button>
-                          ) : null}
+                          )}
 
-                          {u.banned ? (
-                            <Button variant="ghost" size="icon" className="h-8 w-8" title="Unsuspend"
-                              onClick={() => handleAction("unsuspend", u.id, "Unsuspend user")}>
-                              <Unlock className="h-4 w-4" />
-                            </Button>
-                          ) : u.id !== currentUser?.id ? (
-                            <Button variant="ghost" size="icon" className="h-8 w-8" title="Suspend"
-                              onClick={() => handleAction("suspend", u.id, "Suspend user")}>
-                              <Ban className="h-4 w-4" />
-                            </Button>
-                          ) : null}
-
-                          {u.id !== currentUser?.id && (
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="Delete User">
-                                  <Trash2 className="h-4 w-4" />
+                          {u.id !== currentUser?.id && u.role !== "owner" && (
+                            <>
+                              {u.banned ? (
+                                <Button variant="ghost" size="icon" className="h-8 w-8" title="Unsuspend"
+                                  onClick={() => handleAction("unsuspend", u.id, "Unsuspend user")}>
+                                  <Unlock className="h-4 w-4" />
                                 </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Delete User</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    This will permanently delete {u.email}. This action cannot be undone.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleAction("delete", u.id, "Delete user")}>
-                                    Delete
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
+                              ) : (
+                                <Button variant="ghost" size="icon" className="h-8 w-8" title="Suspend"
+                                  onClick={() => handleAction("suspend", u.id, "Suspend user")}>
+                                  <Ban className="h-4 w-4" />
+                                </Button>
+                              )}
+
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="Delete User">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Delete User</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      This will permanently delete {u.email}. This action cannot be undone.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleAction("delete", u.id, "Delete user")}>
+                                      Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </>
                           )}
                         </div>
                       </td>

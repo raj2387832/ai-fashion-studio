@@ -1,24 +1,30 @@
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, CreditCard, Settings, BarChart3,
-  Package, Shield, ChevronLeft, Wallet, Droplets
+  Package, Shield, ChevronLeft, Wallet, Droplets, Ticket
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
-const adminLinks = [
-  { label: "Overview", href: "/admin", icon: LayoutDashboard },
-  { label: "Users", href: "/admin/users", icon: Users },
-  { label: "Plans", href: "/admin/plans", icon: CreditCard },
-  { label: "Stripe Settings", href: "/admin/stripe", icon: Wallet },
-  { label: "AI Providers", href: "/admin/ai-settings", icon: Settings },
-  { label: "Content", href: "/admin/content", icon: Package },
-  { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
-  { label: "Watermark", href: "/admin/watermark", icon: Droplets },
-];
-
-export const AdminLayout = () => {
+const AdminLayout = () => {
   const location = useLocation();
+  const { isOwner } = useAuth();
+
+  // All links visible to owner; admins only see Users, Content, Analytics, Promo Codes
+  const adminLinks = [
+    { label: "Overview", href: "/admin", icon: LayoutDashboard, ownerOnly: false },
+    { label: "Users", href: "/admin/users", icon: Users, ownerOnly: false },
+    { label: "Promo Codes", href: "/admin/promo-codes", icon: Ticket, ownerOnly: false },
+    { label: "Plans", href: "/admin/plans", icon: CreditCard, ownerOnly: true },
+    { label: "Stripe Settings", href: "/admin/stripe", icon: Wallet, ownerOnly: true },
+    { label: "AI Providers", href: "/admin/ai-settings", icon: Settings, ownerOnly: true },
+    { label: "Content", href: "/admin/content", icon: Package, ownerOnly: false },
+    { label: "Analytics", href: "/admin/analytics", icon: BarChart3, ownerOnly: false },
+    { label: "Watermark", href: "/admin/watermark", icon: Droplets, ownerOnly: true },
+  ];
+
+  const visibleLinks = adminLinks.filter((l) => !l.ownerOnly || isOwner);
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -26,10 +32,11 @@ export const AdminLayout = () => {
         <div className="flex h-16 items-center gap-2 border-b border-border px-4">
           <Shield className="h-5 w-5 text-accent" />
           <span className="font-serif text-lg font-bold text-foreground">Admin Panel</span>
+          {isOwner && <span className="ml-auto text-[10px] font-medium uppercase tracking-wider text-accent">Owner</span>}
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
-          {adminLinks.map((link) => {
+          {visibleLinks.map((link) => {
             const active = location.pathname === link.href;
             return (
               <Link
@@ -65,3 +72,5 @@ export const AdminLayout = () => {
     </div>
   );
 };
+
+export { AdminLayout };
