@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -6,16 +7,43 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+async function getApiKey(): Promise<{ key: string; provider: "gemini" | "lovable" } | null> {
+  // First try admin_settings for user-configured Gemini key
+  try {
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+    const { data } = await supabaseAdmin
+      .from("admin_settings")
+      .select("setting_value, is_enabled")
+      .eq("setting_key", "gemini_api_key")
+      .eq("is_enabled", true)
+      .maybeSingle();
+    if (data?.setting_value) {
+      return { key: data.setting_value, provider: "gemini" };
+    }
+  } catch (e) {
+    console.error("Failed to read admin_settings:", e);
+  }
+
+  // Fallback to LOVABLE_API_KEY (for development/testing)
+  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+  if (lovableKey) return { key: lovableKey, provider: "lovable" };
+
+  return null;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
+    const apiConfig = await getApiKey();
+    if (!apiConfig) {
       return new Response(
-        JSON.stringify({ error: "AI services are temporarily unavailable." }),
+        JSON.stringify({ error: "AI provider not configured. Please add your Google Gemini API key in Admin → AI Settings." }),
         { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -52,11 +80,8 @@ serve(async (req) => {
     // Build message content with user image + optional reference image
     const contentParts: any[] = [{ type: "text", text: prompt }];
 
-    // For object remover, send BOTH original and overlay with red marks
     if (tool === "object-remover") {
-      if (imageBase64) {
-        contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
-      }
+      if (imageBase64) contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
       if (options.overlayBase64) {
         contentParts.push({ type: "text", text: "Above is the original. Below is the same image with RED paint marking areas to remove:" });
         contentParts.push({ type: "image_url", image_url: { url: options.overlayBase64 } });
@@ -65,33 +90,40 @@ serve(async (req) => {
       contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
     }
 
-    // Add reference style image if provided (from admin content management)
     if (options.referenceImage) {
       const refInstruction = tool === "clothes-changer"
         ? "The following reference image shows the exact clothing item to apply to the person. Match this clothing as closely as possible:"
         : tool === "background-changer"
         ? "The following reference image shows the desired background style. Match this background environment:"
         : "The following reference image shows the desired style/aesthetic. Use it as visual reference:";
-      
       contentParts.push({ type: "text", text: refInstruction });
       contentParts.push({ type: "image_url", image_url: { url: options.referenceImage } });
     }
 
     const messages: any[] = [
-      {
-        role: "user",
-        content: contentParts.length === 1 ? prompt : contentParts,
-      },
+      { role: "user", content: contentParts.length === 1 ? prompt : contentParts },
     ];
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    // Route to correct API based on provider
+    let apiUrl: string;
+    let authHeader: string;
+
+    if (apiConfig.provider === "gemini") {
+      apiUrl = `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`;
+      authHeader = `Bearer ${apiConfig.key}`;
+    } else {
+      apiUrl = "https://ai.gateway.lovable.dev/v1/chat/completions";
+      authHeader = `Bearer ${apiConfig.key}`;
+    }
+
+    const response = await fetch(apiUrl, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        Authorization: authHeader,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: tool === "object-remover" ? "google/gemini-3-pro-image-preview" : "google/gemini-3-pro-image-preview",
+        model: "gemini-2.0-flash-exp-image-generation",
         messages,
         modalities: ["image", "text"],
       }),
@@ -111,19 +143,40 @@ serve(async (req) => {
         );
       }
       const errorText = await response.text();
-      console.error("AI gateway error:", response.status, errorText);
+      console.error("AI API error:", response.status, errorText);
       return new Response(
-        JSON.stringify({ error: "AI generation failed. Please try again." }),
+        JSON.stringify({ error: "AI generation failed. Please check your API key in AI Settings." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
     const data = await response.json();
-    const generatedImages = data.choices?.[0]?.message?.images || [];
+    
+    // Handle response - Gemini direct API returns inline_data, Lovable gateway returns images array
+    let generatedImages: string[] = [];
+    
+    if (apiConfig.provider === "gemini") {
+      // Gemini OpenAI-compatible endpoint returns images in choices[0].message.images
+      const images = data.choices?.[0]?.message?.images || [];
+      generatedImages = images.map((img: any) => img.image_url?.url || "").filter(Boolean);
+      
+      // Also check for inline content parts (some Gemini responses)
+      if (generatedImages.length === 0) {
+        const parts = data.candidates?.[0]?.content?.parts || [];
+        for (const part of parts) {
+          if (part.inlineData?.data) {
+            generatedImages.push(`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`);
+          }
+        }
+      }
+    } else {
+      const images = data.choices?.[0]?.message?.images || [];
+      generatedImages = images.map((img: any) => img.image_url?.url || "").filter(Boolean);
+    }
 
     return new Response(
       JSON.stringify({
-        images: generatedImages.map((img: any) => img.image_url?.url || ""),
+        images: generatedImages,
         text: data.choices?.[0]?.message?.content || "",
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
