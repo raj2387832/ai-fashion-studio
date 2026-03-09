@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Users, CreditCard, Zap, TrendingUp, Activity, ArrowUpRight, Ticket, Clock } from "lucide-react";
+import { Users, CreditCard, Zap, TrendingUp, Activity, ArrowUpRight, Ticket, Clock, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDemo } from "@/contexts/DemoContext";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 
@@ -15,8 +16,24 @@ interface RecentGen {
   user_id: string;
 }
 
+const DEMO_STATS = {
+  userCount: 247,
+  genCount: 3842,
+  activeSubs: 89,
+  promoCount: 5,
+  todayGens: 128,
+  recentGens: [
+    { id: "1", tool_name: "clothes-changer", status: "completed", created_at: new Date().toISOString(), user_id: "demo" },
+    { id: "2", tool_name: "background-changer", status: "completed", created_at: new Date(Date.now() - 300000).toISOString(), user_id: "demo" },
+    { id: "3", tool_name: "outfit-generator", status: "completed", created_at: new Date(Date.now() - 600000).toISOString(), user_id: "demo" },
+    { id: "4", tool_name: "fashion-photoshoot", status: "completed", created_at: new Date(Date.now() - 900000).toISOString(), user_id: "demo" },
+    { id: "5", tool_name: "object-remover", status: "completed", created_at: new Date(Date.now() - 1200000).toISOString(), user_id: "demo" },
+  ] as RecentGen[],
+};
+
 const AdminDashboard = () => {
   const { isOwner } = useAuth();
+  const { isDemo } = useDemo();
   const [userCount, setUserCount] = useState(0);
   const [genCount, setGenCount] = useState(0);
   const [activeSubs, setActiveSubs] = useState(0);
@@ -26,6 +43,17 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (isDemo) {
+      setUserCount(DEMO_STATS.userCount);
+      setGenCount(DEMO_STATS.genCount);
+      setActiveSubs(DEMO_STATS.activeSubs);
+      setPromoCount(DEMO_STATS.promoCount);
+      setTodayGens(DEMO_STATS.todayGens);
+      setRecentGens(DEMO_STATS.recentGens);
+      setLoading(false);
+      return;
+    }
+
     const fetchAll = async () => {
       setLoading(true);
       const [users, gens, subs, promos, recent] = await Promise.all([
@@ -42,7 +70,6 @@ const AdminDashboard = () => {
       setPromoCount(promos.count || 0);
       setRecentGens((recent.data as RecentGen[]) || []);
 
-      // Today's generations
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const { count: todayCount } = await supabase.from("generations")
@@ -53,7 +80,7 @@ const AdminDashboard = () => {
       setLoading(false);
     };
     fetchAll();
-  }, []);
+  }, [isDemo]);
 
   const stats = [
     { label: "Total Users", value: userCount, icon: Users, color: "text-primary", bg: "bg-primary/10", link: "/admin/users" },
