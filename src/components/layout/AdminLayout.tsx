@@ -82,7 +82,35 @@ const AdminLayout = () => {
         </div>
       </aside>
 
-      <main className={cn("ml-64 flex-1 p-6 lg:p-8", isDemo && "mt-10")}>
+      <main
+        className={cn("ml-64 flex-1 p-6 lg:p-8", isDemo && "mt-10")}
+        onClickCapture={isDemo ? (e) => {
+          const target = e.target as HTMLElement;
+          const isButton = target.closest("button, [role='button']");
+          const isLink = target.closest("a[href]");
+          const isNav = target.closest("nav, aside");
+          const isToggle = target.closest("[data-state]");
+          // Allow navigation and theme toggle, block action buttons
+          if (isButton && !isNav && !isToggle) {
+            const text = (isButton as HTMLElement).textContent?.toLowerCase() || "";
+            const safeActions = ["theme", "back", "exit", "view", "close", "cancel"];
+            if (!safeActions.some(a => text.includes(a))) {
+              e.preventDefault();
+              e.stopPropagation();
+              toast.info("This action is disabled in demo mode", {
+                description: "This is a read-only preview of the admin panel.",
+              });
+            }
+          }
+        } : undefined}
+        onSubmitCapture={isDemo ? (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toast.info("Form submissions are disabled in demo mode", {
+            description: "This is a read-only preview of the admin panel.",
+          });
+        } : undefined}
+      >
         <Outlet />
       </main>
     </div>
