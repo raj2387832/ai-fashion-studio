@@ -67,6 +67,8 @@ function StepCard({ step, title, children }: { step: number; title: string; chil
 
 const Documentation = () => {
   const [activeSection, setActiveSection] = useState("overview");
+  const { enterDemo } = useDemo();
+  const navigate = useNavigate();
 
   const scrollToSection = (id: string) => {
     setActiveSection(id);
