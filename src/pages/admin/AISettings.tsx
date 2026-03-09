@@ -8,6 +8,7 @@ import { Sparkles, CheckCircle2, Info, Zap, Shield, AlertCircle, Eye, EyeOff, Lo
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useDemoGuard } from "@/hooks/use-demo-guard";
 
 const toolProviders = [
   { tool: "Clothes Changer", model: "Gemini 3 Pro Image", status: "Active" },
@@ -21,6 +22,7 @@ const toolProviders = [
 ];
 
 const AISettings = () => {
+  const { isDemo, guardDemo } = useDemoGuard();
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -29,6 +31,12 @@ const AISettings = () => {
   const [isConfigured, setIsConfigured] = useState(false);
 
   useEffect(() => {
+    if (isDemo) {
+      setApiKey("AIzaSy•••••••••••••••••••••••••RE");
+      setIsConfigured(true);
+      setLoading(false);
+      return;
+    }
     const load = async () => {
       const { data } = await supabase
         .from("admin_settings")
@@ -42,10 +50,11 @@ const AISettings = () => {
       setLoading(false);
     };
     load();
-  }, []);
+  }, [isDemo]);
 
   const handleSave = async () => {
     if (!apiKey.trim()) { toast.error("Please enter an API key"); return; }
+    if (guardDemo("Saving API key")) return;
     setSaving(true);
     const { error } = await supabase
       .from("admin_settings")
@@ -62,6 +71,7 @@ const AISettings = () => {
   };
 
   const handleTest = async () => {
+    if (guardDemo("Testing connection")) return;
     setTesting(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-style-image", {

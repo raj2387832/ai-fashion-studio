@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useDemo } from "@/contexts/DemoContext";
 import { motion } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -66,6 +67,8 @@ function StepCard({ step, title, children }: { step: number; title: string; chil
 
 const Documentation = () => {
   const [activeSection, setActiveSection] = useState("overview");
+  const { enterDemo } = useDemo();
+  const navigate = useNavigate();
 
   const scrollToSection = (id: string) => {
     setActiveSection(id);
@@ -89,6 +92,11 @@ const Documentation = () => {
             <p className="mt-4 text-lg text-muted-foreground max-w-2xl leading-relaxed">
               Everything you need to install, configure, and customize AI Fashion Studio for your business. Follow this guide to get your SaaS platform running in minutes.
             </p>
+            <div className="mt-6">
+              <Button onClick={() => { enterDemo(); navigate("/admin"); }} className="rounded-xl gap-2 shadow-md shadow-primary/20">
+                <Sparkles className="h-4 w-4" /> Try Live Admin Demo
+              </Button>
+            </div>
           </motion.div>
         </div>
       </section>

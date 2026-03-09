@@ -10,6 +10,7 @@ const navLinks = [
   { label: "Features", href: "/#features", isHash: true },
   { label: "Pricing", href: "/pricing", isHash: false },
   { label: "Docs", href: "/docs", isHash: false },
+  { label: "Demo", href: "/demo", isHash: false },
 ];
 
 export const Navbar = () => {
