@@ -40,7 +40,7 @@ serve(async (req) => {
         prompt = `You are a professional fashion photographer AI. Transform this casual photo into a professional ${options.style || "editorial"} fashion photoshoot image. Enhance the lighting, composition, and overall aesthetic to match a high-end fashion magazine look.`;
         break;
       case "object-remover":
-        prompt = `Edit this image: remove and erase the areas/objects that are highlighted with a semi-transparent red overlay. Replace those red-highlighted regions with natural background that seamlessly blends with the surrounding area. Keep everything else exactly as it is. Do not add any new objects, people, or elements. Output only the cleaned image.`;
+        prompt = `I am providing two images. The FIRST image is the original clean photo. The SECOND image is the same photo but with semi-transparent RED paint over the areas I want removed. Your task: take the FIRST (original) image and erase/remove everything that is painted red in the SECOND image. Fill those areas with natural background that blends seamlessly. Do NOT add any new objects, people, text, or elements. Do NOT change anything that is NOT painted red. Output a single clean image.`;
         break;
       default:
         return new Response(
