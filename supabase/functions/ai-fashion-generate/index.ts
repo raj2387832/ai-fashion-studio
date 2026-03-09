@@ -102,34 +102,65 @@ serve(async (req) => {
 
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`;
 
-    const response = await fetch(apiUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash-image",
-        messages,
-        modalities: ["image", "text"],
-      }),
+    const requestBody = JSON.stringify({
+      model: "gemini-2.5-flash-image",
+      messages,
+      modalities: ["image", "text"],
     });
 
-    if (!response.ok) {
-      if (response.status === 429) {
+    let response: Response | null = null;
+    const maxRetries = 3;
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      response = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: requestBody,
+      });
+
+      if (response.status !== 429) break;
+
+      const retryAfter = response.headers.get("Retry-After");
+      let waitMs = Math.pow(2, attempt) * 2000 + Math.random() * 1000;
+      if (retryAfter) {
+        const parsed = parseInt(retryAfter, 10);
+        if (!isNaN(parsed)) waitMs = parsed * 1000;
+      }
+
+      try {
+        const errorBody = await response.text();
+        if (errorBody.includes('"limit": 0') || errorBody.includes('limit: 0')) {
+          console.error("AI API daily quota exhausted:", errorBody);
+          return new Response(
+            JSON.stringify({ error: "Daily AI quota exhausted. Please wait until tomorrow or upgrade to a paid Google AI plan at https://ai.google.dev." }),
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      } catch {}
+
+      if (attempt < maxRetries - 1) {
+        console.log(`Rate limited, retrying in ${Math.round(waitMs)}ms (attempt ${attempt + 1}/${maxRetries})`);
+        await new Promise(r => setTimeout(r, waitMs));
+      }
+    }
+
+    if (!response || !response.ok) {
+      if (response?.status === 429) {
         return new Response(
           JSON.stringify({ error: "Rate limit exceeded. Please try again in a moment." }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      if (response.status === 402) {
+      if (response?.status === 402) {
         return new Response(
           JSON.stringify({ error: "AI usage limit reached. Please contact administrator." }),
           { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      const errorText = await response.text();
-      console.error("AI API error:", response.status, errorText);
+      const errorText = response ? await response.text() : "No response";
+      console.error("AI API error:", response?.status, errorText);
       return new Response(
         JSON.stringify({ error: "AI generation failed. Please check your API key in AI Settings." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
