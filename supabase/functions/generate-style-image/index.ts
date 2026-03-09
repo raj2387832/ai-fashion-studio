@@ -7,7 +7,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-async function getApiKey(): Promise<{ key: string; provider: "gemini" | "lovable" } | null> {
+async function getGeminiApiKey(): Promise<string | null> {
   try {
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -19,12 +19,10 @@ async function getApiKey(): Promise<{ key: string; provider: "gemini" | "lovable
       .eq("setting_key", "gemini_api_key")
       .eq("is_enabled", true)
       .maybeSingle();
-    if (data?.setting_value) return { key: data.setting_value, provider: "gemini" };
+    if (data?.setting_value) return data.setting_value;
   } catch (e) {
     console.error("Failed to read admin_settings:", e);
   }
-  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-  if (lovableKey) return { key: lovableKey, provider: "lovable" };
   return null;
 }
 
@@ -34,8 +32,8 @@ serve(async (req) => {
   }
 
   try {
-    const apiConfig = await getApiKey();
-    if (!apiConfig) {
+    const apiKey = await getGeminiApiKey();
+    if (!apiKey) {
       return new Response(
         JSON.stringify({ error: "AI provider not configured. Add your Google Gemini API key in Admin → AI Settings." }),
         { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -71,25 +69,14 @@ serve(async (req) => {
         break;
     }
 
-    let apiUrl: string;
-    let authHeader: string;
-
-    if (apiConfig.provider === "gemini") {
-      apiUrl = `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`;
-      authHeader = `Bearer ${apiConfig.key}`;
-    } else {
-      apiUrl = "https://ai.gateway.lovable.dev/v1/chat/completions";
-      authHeader = `Bearer ${apiConfig.key}`;
-    }
-
-    const response = await fetch(apiUrl, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`, {
       method: "POST",
       headers: {
-        Authorization: authHeader,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: apiConfig.provider === "gemini" ? "gemini-2.0-flash-exp-image-generation" : "google/gemini-2.5-flash-image",
+        model: "gemini-2.0-flash-exp-image-generation",
         messages: [{ role: "user", content: fullPrompt }],
         modalities: ["image", "text"],
       }),
@@ -108,6 +95,7 @@ serve(async (req) => {
     
     let imageUrl = "";
     
+    // OpenAI-compatible format
     const choice = data.choices?.[0]?.message;
     const images = choice?.images || [];
     if (images.length > 0) {
@@ -116,7 +104,6 @@ serve(async (req) => {
     
     // Fallback: check inline_data in content parts
     if (!imageUrl && choice?.content) {
-      // Try to find base64 image in content
       try {
         const parts = typeof choice.content === 'string' ? [] : (choice.content || []);
         for (const part of parts) {
