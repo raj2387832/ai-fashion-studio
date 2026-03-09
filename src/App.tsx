@@ -87,6 +87,7 @@ const App = () => (
               <Route element={<AdminRoute><AdminLayout /></AdminRoute>}>
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<UserManagement />} />
+                <Route path="/admin/promo-codes" element={<PromoCodeManagement />} />
                 <Route path="/admin/plans" element={<PlanManagement />} />
                 <Route path="/admin/stripe" element={<StripeSettings />} />
                 <Route path="/admin/ai-settings" element={<AISettings />} />
