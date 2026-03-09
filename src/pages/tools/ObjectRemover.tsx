@@ -126,10 +126,10 @@ const ObjectRemover = () => {
     setHasDrawn(false);
   };
 
-  const getMaskDataUrl = (): string | null => {
-    const maskCanvas = maskCanvasRef.current;
-    if (!maskCanvas) return null;
-    return maskCanvas.toDataURL("image/png");
+  const getOverlayDataUrl = (): string | null => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    return canvas.toDataURL("image/png");
   };
 
   const handleGenerate = async () => {
