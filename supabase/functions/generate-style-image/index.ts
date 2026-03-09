@@ -108,10 +108,24 @@ serve(async (req) => {
     
     let imageUrl = "";
     
-    // Try OpenAI-compatible format first
-    const images = data.choices?.[0]?.message?.images || [];
+    const choice = data.choices?.[0]?.message;
+    const images = choice?.images || [];
     if (images.length > 0) {
       imageUrl = images[0]?.image_url?.url || "";
+    }
+    
+    // Fallback: check inline_data in content parts
+    if (!imageUrl && choice?.content) {
+      // Try to find base64 image in content
+      try {
+        const parts = typeof choice.content === 'string' ? [] : (choice.content || []);
+        for (const part of parts) {
+          if (part?.inline_data?.data) {
+            imageUrl = `data:${part.inline_data.mime_type || 'image/png'};base64,${part.inline_data.data}`;
+            break;
+          }
+        }
+      } catch {}
     }
     
     // Fallback: Gemini native format
