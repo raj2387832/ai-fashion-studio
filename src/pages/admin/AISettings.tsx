@@ -8,6 +8,7 @@ import { Sparkles, CheckCircle2, Info, Zap, Shield, AlertCircle, Eye, EyeOff, Lo
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useDemoGuard } from "@/hooks/use-demo-guard";
 
 const toolProviders = [
   { tool: "Clothes Changer", model: "Gemini 3 Pro Image", status: "Active" },
