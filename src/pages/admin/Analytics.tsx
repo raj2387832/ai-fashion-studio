@@ -2,8 +2,15 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Download, Users, Zap, TrendingUp } from "lucide-react";
+import { Users, Zap, TrendingUp, Trash2, BarChart3 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { motion } from "framer-motion";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 
 interface ToolStat {
   tool_name: string;
@@ -16,9 +23,21 @@ interface RecentGen {
   status: string;
   created_at: string;
   user_id: string;
-  input_url: string | null;
-  output_url: string | null;
 }
+
+interface DailyCount {
+  date: string;
+  count: number;
+}
+
+const COLORS = [
+  "hsl(24, 80%, 50%)",   // primary
+  "hsl(340, 65%, 55%)",  // accent
+  "hsl(42, 80%, 55%)",   // gold
+  "hsl(200, 60%, 50%)",  // blue
+  "hsl(150, 50%, 45%)",  // green
+  "hsl(270, 50%, 55%)",  // purple
+];
 
 const Analytics = () => {
   const [totalUsers, setTotalUsers] = useState(0);
@@ -26,57 +45,80 @@ const Analytics = () => {
   const [activeSubs, setActiveSubs] = useState(0);
   const [toolStats, setToolStats] = useState<ToolStat[]>([]);
   const [recentGens, setRecentGens] = useState<RecentGen[]>([]);
+  const [dailyCounts, setDailyCounts] = useState<DailyCount[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetch = async () => {
-      setLoading(true);
+  const fetchData = async () => {
+    setLoading(true);
 
-      // Total users
-      const { count: uc } = await supabase.from("profiles").select("id", { count: "exact", head: true });
-      setTotalUsers(uc || 0);
+    const [uc, gc, sc, gens, recent] = await Promise.all([
+      supabase.from("profiles").select("id", { count: "exact", head: true }),
+      supabase.from("generations").select("id", { count: "exact", head: true }),
+      supabase.from("user_subscriptions").select("id", { count: "exact", head: true }).eq("status", "active"),
+      supabase.from("generations").select("tool_name, created_at"),
+      supabase.from("generations").select("*").order("created_at", { ascending: false }).limit(50),
+    ]);
 
-      // Total generations
-      const { count: gc } = await supabase.from("generations").select("id", { count: "exact", head: true });
-      setTotalGenerations(gc || 0);
+    setTotalUsers(uc.count || 0);
+    setTotalGenerations(gc.count || 0);
+    setActiveSubs(sc.count || 0);
+    setRecentGens((recent.data as RecentGen[]) || []);
 
-      // Active subscriptions
-      const { count: sc } = await supabase.from("user_subscriptions").select("id", { count: "exact", head: true }).eq("status", "active");
-      setActiveSubs(sc || 0);
+    if (gens.data) {
+      // Tool usage
+      const counts: Record<string, number> = {};
+      gens.data.forEach((g: any) => { counts[g.tool_name] = (counts[g.tool_name] || 0) + 1; });
+      setToolStats(Object.entries(counts).map(([tool_name, count]) => ({ tool_name, count })).sort((a, b) => b.count - a.count));
 
-      // Tool usage breakdown
-      const { data: gens } = await supabase.from("generations").select("tool_name");
-      if (gens) {
-        const counts: Record<string, number> = {};
-        gens.forEach((g: any) => { counts[g.tool_name] = (counts[g.tool_name] || 0) + 1; });
-        const sorted = Object.entries(counts)
-          .map(([tool_name, count]) => ({ tool_name, count }))
-          .sort((a, b) => b.count - a.count);
-        setToolStats(sorted);
+      // Daily counts (last 14 days)
+      const daily: Record<string, number> = {};
+      const now = new Date();
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        daily[d.toISOString().split("T")[0]] = 0;
       }
+      gens.data.forEach((g: any) => {
+        const day = g.created_at?.split("T")[0];
+        if (day && daily[day] !== undefined) daily[day]++;
+      });
+      setDailyCounts(Object.entries(daily).map(([date, count]) => ({
+        date: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        count,
+      })));
+    }
 
-      // Recent generations
-      const { data: recent } = await supabase
-        .from("generations")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(20);
-      setRecentGens((recent as RecentGen[]) || []);
+    setLoading(false);
+  };
 
-      setLoading(false);
-    };
-    fetch();
-  }, []);
+  useEffect(() => { fetchData(); }, []);
 
   const handleDelete = async (id: string) => {
     const { error } = await supabase.from("generations").delete().eq("id", id);
     if (!error) {
       setRecentGens((prev) => prev.filter((g) => g.id !== id));
       setTotalGenerations((prev) => prev - 1);
+      toast.success("Generation deleted");
+    } else {
+      toast.error("Failed to delete");
     }
   };
 
-  const maxToolCount = toolStats.length > 0 ? toolStats[0].count : 1;
+  const handleBulkDelete = async () => {
+    const ids = recentGens.map(g => g.id);
+    const { error } = await supabase.from("generations").delete().in("id", ids);
+    if (!error) {
+      toast.success(`Deleted ${ids.length} generations`);
+      fetchData();
+    } else {
+      toast.error("Failed to delete");
+    }
+  };
+
+  const pieData = toolStats.map(t => ({
+    name: t.tool_name.replace(/-/g, " ").replace(/\b\w/g, l => l.toUpperCase()),
+    value: t.count,
+  }));
 
   if (loading) {
     return (
@@ -88,35 +130,91 @@ const Analytics = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-serif text-3xl font-bold text-foreground">Analytics</h1>
-          <p className="mt-1 text-muted-foreground">Real platform metrics from your database.</p>
-        </div>
-      </div>
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+        <span className="editorial-label">Insights</span>
+        <h1 className="font-serif text-3xl font-bold text-foreground mt-2 flex items-center gap-2">
+          <BarChart3 className="h-8 w-8 text-primary" />
+          Analytics
+        </h1>
+        <p className="mt-1 text-muted-foreground">Real platform metrics from your database.</p>
+      </motion.div>
 
       {/* Stats cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { label: "Total Users", value: totalUsers, icon: Users },
-          { label: "Total Generations", value: totalGenerations, icon: Zap },
-          { label: "Active Subscriptions", value: activeSubs, icon: TrendingUp },
-        ].map((s) => (
-          <Card key={s.label} className="border-border">
-            <CardContent className="flex items-center gap-4 p-5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10">
-                <s.icon className="h-5 w-5 text-accent" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">{s.label}</p>
-                <p className="text-2xl font-bold text-foreground">{s.value}</p>
-              </div>
-            </CardContent>
-          </Card>
+          { label: "Total Users", value: totalUsers, icon: Users, color: "text-primary", bg: "bg-primary/10" },
+          { label: "Total Generations", value: totalGenerations, icon: Zap, color: "text-fashion-gold", bg: "bg-fashion-gold/15" },
+          { label: "Active Subscriptions", value: activeSubs, icon: TrendingUp, color: "text-accent", bg: "bg-accent/10" },
+        ].map((s, i) => (
+          <motion.div key={s.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
+            <Card className="border-border">
+              <CardContent className="flex items-center gap-4 p-5">
+                <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${s.bg}`}>
+                  <s.icon className={`h-5 w-5 ${s.color}`} />
+                </div>
+                <div>
+                  <p className="text-xs font-display uppercase tracking-wider text-muted-foreground">{s.label}</p>
+                  <p className="text-2xl font-bold text-foreground font-serif">{s.value}</p>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
         ))}
       </div>
 
-      {/* Tool Usage */}
+      {/* Charts Row */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Daily generations chart */}
+        <Card className="border-border">
+          <CardHeader><CardTitle className="font-serif text-lg">Generations (Last 14 Days)</CardTitle></CardHeader>
+          <CardContent>
+            {dailyCounts.every(d => d.count === 0) ? (
+              <p className="text-sm text-muted-foreground text-center py-8">No generation data yet.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={250}>
+                <BarChart data={dailyCounts}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                  <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "8px",
+                      fontSize: 12,
+                    }}
+                  />
+                  <Bar dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Tool usage pie chart */}
+        <Card className="border-border">
+          <CardHeader><CardTitle className="font-serif text-lg">Tool Usage Breakdown</CardTitle></CardHeader>
+          <CardContent>
+            {toolStats.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">No generations yet.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`} labelLine={false} fontSize={10}>
+                    {pieData.map((_, i) => (
+                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Tool Usage Bars */}
       <Card className="border-border">
         <CardHeader><CardTitle className="font-serif text-lg">Tool Usage</CardTitle></CardHeader>
         <CardContent>
@@ -124,20 +222,20 @@ const Analytics = () => {
             <p className="text-sm text-muted-foreground">No generations yet.</p>
           ) : (
             <div className="space-y-3">
-              {toolStats.map((tool) => (
-                <div key={tool.tool_name} className="space-y-1">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-foreground capitalize">{tool.tool_name.replace(/-/g, " ")}</span>
-                    <span className="font-mono text-sm font-medium text-foreground">{tool.count}</span>
+              {toolStats.map((tool) => {
+                const maxCount = toolStats[0].count || 1;
+                return (
+                  <div key={tool.tool_name} className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-foreground capitalize">{tool.tool_name.replace(/-/g, " ")}</span>
+                      <span className="font-mono text-sm font-medium text-foreground">{tool.count}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted overflow-hidden">
+                      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(tool.count / maxCount) * 100}%` }} />
+                    </div>
                   </div>
-                  <div className="h-2 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${(tool.count / maxToolCount) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>
@@ -146,7 +244,30 @@ const Analytics = () => {
       {/* Recent Generations with delete */}
       <Card className="border-border">
         <CardHeader>
-          <CardTitle className="font-serif text-lg">Recent Generations</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="font-serif text-lg">Recent Generations</CardTitle>
+            {recentGens.length > 0 && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm" className="text-destructive gap-1">
+                    <Trash2 className="h-3 w-3" /> Delete All Shown
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete All Shown Generations</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This will permanently delete {recentGens.length} generations. This action cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleBulkDelete}>Delete All</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -173,14 +294,23 @@ const Analytics = () => {
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">{new Date(g.created_at).toLocaleString()}</td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => handleDelete(g.id)}
-                        >
-                          Delete
-                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive gap-1">
+                              <Trash2 className="h-3 w-3" /> Delete
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Generation</AlertDialogTitle>
+                              <AlertDialogDescription>This will permanently delete this generation record.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleDelete(g.id)}>Delete</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </td>
                     </tr>
                   ))
