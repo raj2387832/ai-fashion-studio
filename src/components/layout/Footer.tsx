@@ -5,6 +5,7 @@ const footerLinks = {
   Product: [
     { label: "Features", href: "/#features" },
     { label: "Pricing", href: "/pricing" },
+    { label: "Documentation", href: "/docs" },
     { label: "AI Tools", href: "/dashboard" },
   ],
   Company: [
