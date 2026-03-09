@@ -52,9 +52,15 @@ serve(async (req) => {
     // Build message content with user image + optional reference image
     const contentParts: any[] = [{ type: "text", text: prompt }];
 
-    // For object remover, use the overlay image (with red marks) as the main image
-    if (tool === "object-remover" && options.overlayBase64) {
-      contentParts.push({ type: "image_url", image_url: { url: options.overlayBase64 } });
+    // For object remover, send BOTH original and overlay with red marks
+    if (tool === "object-remover") {
+      if (imageBase64) {
+        contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
+      }
+      if (options.overlayBase64) {
+        contentParts.push({ type: "text", text: "Above is the original. Below is the same image with RED paint marking areas to remove:" });
+        contentParts.push({ type: "image_url", image_url: { url: options.overlayBase64 } });
+      }
     } else if (imageBase64) {
       contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
     }
