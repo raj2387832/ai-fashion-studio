@@ -8,9 +8,17 @@ import { Switch } from "@/components/ui/switch";
 import { Plus, Edit, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useDemo } from "@/contexts/DemoContext";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+const DEMO_PLANS = [
+  { id: "p1", name: "Free", price: 0, generation_limit: 5, is_active: true, features: ["5 generations/month", "Basic styles", "Watermarked output"] },
+  { id: "p2", name: "Basic", price: 9.99, generation_limit: 100, is_active: true, features: ["100 generations/month", "All styles", "No watermark", "Email support"] },
+  { id: "p3", name: "Pro", price: 29.99, generation_limit: 500, is_active: true, features: ["500 generations/month", "All styles", "No watermark", "Priority support", "API access"] },
+];
 
 const PlanManagement = () => {
+  const { isDemo } = useDemo();
   const [plans, setPlans] = useState<any[]>([]);
   const [editPlan, setEditPlan] = useState<any>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -19,11 +27,12 @@ const PlanManagement = () => {
   const [limit, setLimit] = useState("");
 
   const fetchPlans = async () => {
+    if (isDemo) { setPlans(DEMO_PLANS); return; }
     const { data } = await supabase.from("plans").select("*").order("price");
     if (data) setPlans(data);
   };
 
-  useEffect(() => { fetchPlans(); }, []);
+  useEffect(() => { fetchPlans(); }, [isDemo]);
 
   const openNew = () => { setEditPlan(null); setName(""); setPrice(""); setLimit(""); setDialogOpen(true); };
   const openEdit = (plan: any) => { setEditPlan(plan); setName(plan.name); setPrice(String(plan.price)); setLimit(String(plan.generation_limit)); setDialogOpen(true); };
@@ -76,6 +85,15 @@ const PlanManagement = () => {
                 <p className="text-3xl font-bold text-foreground">${plan.price}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
                 <p className="text-sm text-muted-foreground">{plan.generation_limit} generations/month</p>
               </div>
+              {plan.features && Array.isArray(plan.features) && (
+                <ul className="space-y-1">
+                  {plan.features.map((f: string, i: number) => (
+                    <li key={i} className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <span className="h-1 w-1 rounded-full bg-primary" /> {f}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={() => openEdit(plan)}>
                   <Edit className="h-3 w-3" /> Edit

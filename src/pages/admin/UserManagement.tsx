@@ -7,6 +7,7 @@ import { Search, Ban, Trash2, ShieldCheck, ShieldOff, Unlock, Crown } from "luci
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDemo } from "@/contexts/DemoContext";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -21,13 +22,32 @@ interface ManagedUser {
   role: string;
 }
 
+const DEMO_USERS: ManagedUser[] = [
+  { id: "1", email: "admin@aifashionstudio.com", full_name: "Studio Admin", created_at: "2025-01-15T10:00:00Z", banned: false, role: "owner" },
+  { id: "2", email: "sarah.chen@gmail.com", full_name: "Sarah Chen", created_at: "2025-02-20T14:30:00Z", banned: false, role: "admin" },
+  { id: "3", email: "james.wilson@outlook.com", full_name: "James Wilson", created_at: "2025-03-05T09:15:00Z", banned: false, role: "user" },
+  { id: "4", email: "priya.sharma@yahoo.com", full_name: "Priya Sharma", created_at: "2025-04-12T11:45:00Z", banned: false, role: "user" },
+  { id: "5", email: "alex.rivera@proton.me", full_name: "Alex Rivera", created_at: "2025-05-01T16:20:00Z", banned: false, role: "user" },
+  { id: "6", email: "mika.tanaka@gmail.com", full_name: "Mika Tanaka", created_at: "2025-06-18T08:00:00Z", banned: false, role: "user" },
+  { id: "7", email: "emma.jones@icloud.com", full_name: "Emma Jones", created_at: "2025-07-22T13:10:00Z", banned: true, role: "user" },
+  { id: "8", email: "liam.brown@hotmail.com", full_name: "Liam Brown", created_at: "2025-08-30T10:05:00Z", banned: false, role: "user" },
+  { id: "9", email: "nina.patel@gmail.com", full_name: "Nina Patel", created_at: "2025-09-14T15:45:00Z", banned: false, role: "user" },
+  { id: "10", email: "carlos.garcia@outlook.com", full_name: "Carlos Garcia", created_at: "2025-10-02T07:30:00Z", banned: false, role: "user" },
+];
+
 const UserManagement = () => {
   const { user: currentUser, isOwner } = useAuth();
+  const { isDemo } = useDemo();
   const [search, setSearch] = useState("");
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchUsers = async () => {
+    if (isDemo) {
+      setUsers(DEMO_USERS);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-manage-user", {
@@ -45,7 +65,7 @@ const UserManagement = () => {
     setLoading(false);
   };
 
-  useEffect(() => { fetchUsers(); }, []);
+  useEffect(() => { fetchUsers(); }, [isDemo]);
 
   const handleAction = async (action: string, targetId: string, label: string) => {
     if (targetId === currentUser?.id) {
@@ -125,14 +145,13 @@ const UserManagement = () => {
                       <td className="px-4 py-3 text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-1">
-                          {/* Only owner can promote/demote admins */}
-                          {isOwner && u.role === "user" && (
+                          {(isOwner || isDemo) && u.role === "user" && (
                             <Button variant="ghost" size="icon" className="h-8 w-8" title="Promote to Admin"
                               onClick={() => handleAction("promote", u.id, "Promote to admin")}>
                               <ShieldCheck className="h-4 w-4" />
                             </Button>
                           )}
-                          {isOwner && u.role === "admin" && (
+                          {(isOwner || isDemo) && u.role === "admin" && (
                             <Button variant="ghost" size="icon" className="h-8 w-8" title="Remove Admin"
                               onClick={() => handleAction("demote", u.id, "Remove admin role")}>
                               <ShieldOff className="h-4 w-4" />
