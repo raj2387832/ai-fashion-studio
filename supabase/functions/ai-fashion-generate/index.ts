@@ -92,7 +92,7 @@ serve(async (req) => {
 
     if (options.referenceImage) {
       const refInstruction = tool === "clothes-changer"
-        ? "The following reference image shows the exact clothing item to apply to the person. Match this clothing as closely as possible:"
+        ? "REFERENCE CLOTHING IMAGE BELOW — This is the EXACT garment the person must wear. Replicate this clothing item precisely: same color, pattern, fabric texture, neckline, sleeves, and overall design. Do NOT deviate from this reference:"
         : tool === "background-changer"
         ? "The following reference image shows the desired background style. Match this background environment:"
         : "The following reference image shows the desired style/aesthetic. Use it as visual reference:";
