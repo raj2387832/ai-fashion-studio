@@ -19,7 +19,6 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
     }
 
-    // Verify caller is admin
     const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -29,15 +28,32 @@ Deno.serve(async (req) => {
     }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
+
+    // Check if caller is owner or admin
+    const { data: isOwner } = await adminClient.rpc("has_role", { _user_id: user.id, _role: "owner" });
     const { data: isAdmin } = await adminClient.rpc("has_role", { _user_id: user.id, _role: "admin" });
-    if (!isAdmin) {
+
+    if (!isOwner && !isAdmin) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: corsHeaders });
     }
 
     const { action, target_user_id, role } = await req.json();
 
+    // Check target user role for protection
+    const getTargetRole = async (targetId: string) => {
+      const { data: targetIsOwner } = await adminClient.rpc("has_role", { _user_id: targetId, _role: "owner" });
+      if (targetIsOwner) return "owner";
+      const { data: targetIsAdmin } = await adminClient.rpc("has_role", { _user_id: targetId, _role: "admin" });
+      if (targetIsAdmin) return "admin";
+      return "user";
+    };
+
     switch (action) {
       case "promote": {
+        // Only owner can promote to admin
+        if (!isOwner) {
+          return new Response(JSON.stringify({ error: "Only the owner can promote users" }), { status: 403, headers: corsHeaders });
+        }
         const { error } = await adminClient.from("user_roles").upsert(
           { user_id: target_user_id, role: role || "admin" },
           { onConflict: "user_id,role" }
@@ -46,10 +62,17 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
       }
       case "demote": {
+        // Only owner can demote admins
+        if (!isOwner) {
+          return new Response(JSON.stringify({ error: "Only the owner can demote admins" }), { status: 403, headers: corsHeaders });
+        }
+        const targetRole = await getTargetRole(target_user_id);
+        if (targetRole === "owner") {
+          return new Response(JSON.stringify({ error: "Cannot demote the owner" }), { status: 403, headers: corsHeaders });
+        }
         const { error } = await adminClient.from("user_roles").delete()
           .eq("user_id", target_user_id).eq("role", "admin");
         if (error) throw error;
-        // Ensure they have user role
         await adminClient.from("user_roles").upsert(
           { user_id: target_user_id, role: "user" },
           { onConflict: "user_id,role" }
@@ -57,7 +80,14 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
       }
       case "suspend": {
-        // Ban the user via admin API
+        const targetRole = await getTargetRole(target_user_id);
+        if (targetRole === "owner") {
+          return new Response(JSON.stringify({ error: "Cannot suspend the owner" }), { status: 403, headers: corsHeaders });
+        }
+        // Admins can't suspend other admins, only owner can
+        if (targetRole === "admin" && !isOwner) {
+          return new Response(JSON.stringify({ error: "Only the owner can suspend admins" }), { status: 403, headers: corsHeaders });
+        }
         const { error } = await adminClient.auth.admin.updateUserById(target_user_id, { ban_duration: "876000h" });
         if (error) throw error;
         return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
@@ -68,6 +98,13 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
       }
       case "delete": {
+        const targetRole = await getTargetRole(target_user_id);
+        if (targetRole === "owner") {
+          return new Response(JSON.stringify({ error: "Cannot delete the owner" }), { status: 403, headers: corsHeaders });
+        }
+        if (targetRole === "admin" && !isOwner) {
+          return new Response(JSON.stringify({ error: "Only the owner can delete admins" }), { status: 403, headers: corsHeaders });
+        }
         const { error } = await adminClient.auth.admin.deleteUser(target_user_id);
         if (error) throw error;
         return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
@@ -75,7 +112,6 @@ Deno.serve(async (req) => {
       case "list": {
         const { data: { users }, error } = await adminClient.auth.admin.listUsers({ perPage: 100 });
         if (error) throw error;
-        // Get roles
         const { data: roles } = await adminClient.from("user_roles").select("*");
         const enriched = users.map((u: any) => ({
           id: u.id,
