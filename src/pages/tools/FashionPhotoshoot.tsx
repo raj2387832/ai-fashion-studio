@@ -114,7 +114,7 @@ const FashionPhotoshoot = () => {
         <span className="editorial-label">Professional</span>
         <h1 className="editorial-heading text-4xl md:text-5xl text-foreground mt-2">Fashion Photoshoot</h1>
         <p className="mt-3 text-muted-foreground max-w-xl">Transform casual photos into stunning editorial fashion shoots.</p>
-        <div className="tool-badge mt-4"><Camera className="h-3 w-3" /> Powered by Lovable AI</div>
+        <div className="tool-badge mt-4"><Camera className="h-3 w-3" /> Powered by AI</div>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-5">

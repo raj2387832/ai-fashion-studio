@@ -7,8 +7,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-async function getApiKey(): Promise<{ key: string; provider: "gemini" | "lovable" } | null> {
-  // First try admin_settings for user-configured Gemini key
+async function getGeminiApiKey(): Promise<string | null> {
   try {
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -20,17 +19,10 @@ async function getApiKey(): Promise<{ key: string; provider: "gemini" | "lovable
       .eq("setting_key", "gemini_api_key")
       .eq("is_enabled", true)
       .maybeSingle();
-    if (data?.setting_value) {
-      return { key: data.setting_value, provider: "gemini" };
-    }
+    if (data?.setting_value) return data.setting_value;
   } catch (e) {
     console.error("Failed to read admin_settings:", e);
   }
-
-  // Fallback to LOVABLE_API_KEY (for development/testing)
-  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-  if (lovableKey) return { key: lovableKey, provider: "lovable" };
-
   return null;
 }
 
@@ -40,8 +32,8 @@ serve(async (req) => {
   }
 
   try {
-    const apiConfig = await getApiKey();
-    if (!apiConfig) {
+    const apiKey = await getGeminiApiKey();
+    if (!apiKey) {
       return new Response(
         JSON.stringify({ error: "AI provider not configured. Please add your Google Gemini API key in Admin → AI Settings." }),
         { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -108,26 +100,16 @@ serve(async (req) => {
       { role: "user", content: contentParts.length === 1 ? prompt : contentParts },
     ];
 
-    // Route to correct API based on provider
-    let apiUrl: string;
-    let authHeader: string;
-
-    if (apiConfig.provider === "gemini") {
-      apiUrl = `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`;
-      authHeader = `Bearer ${apiConfig.key}`;
-    } else {
-      apiUrl = "https://ai.gateway.lovable.dev/v1/chat/completions";
-      authHeader = `Bearer ${apiConfig.key}`;
-    }
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`;
 
     const response = await fetch(apiUrl, {
       method: "POST",
       headers: {
-        Authorization: authHeader,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: apiConfig.provider === "gemini" ? "gemini-2.0-flash-exp-image-generation" : "google/gemini-3-pro-image-preview",
+        model: "gemini-2.0-flash-exp-image-generation",
         messages,
         modalities: ["image", "text"],
       }),
@@ -156,26 +138,21 @@ serve(async (req) => {
 
     const data = await response.json();
     
-    // Handle response - Gemini direct API returns inline_data, Lovable gateway returns images array
+    // Extract generated images from Gemini response
     let generatedImages: string[] = [];
     
-    if (apiConfig.provider === "gemini") {
-      // Gemini OpenAI-compatible endpoint returns images in choices[0].message.images
-      const images = data.choices?.[0]?.message?.images || [];
-      generatedImages = images.map((img: any) => img.image_url?.url || "").filter(Boolean);
-      
-      // Also check for inline content parts (some Gemini responses)
-      if (generatedImages.length === 0) {
-        const parts = data.candidates?.[0]?.content?.parts || [];
-        for (const part of parts) {
-          if (part.inlineData?.data) {
-            generatedImages.push(`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`);
-          }
+    // OpenAI-compatible format
+    const images = data.choices?.[0]?.message?.images || [];
+    generatedImages = images.map((img: any) => img.image_url?.url || "").filter(Boolean);
+    
+    // Fallback: Gemini native inline_data format
+    if (generatedImages.length === 0) {
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      for (const part of parts) {
+        if (part.inlineData?.data) {
+          generatedImages.push(`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`);
         }
       }
-    } else {
-      const images = data.choices?.[0]?.message?.images || [];
-      generatedImages = images.map((img: any) => img.image_url?.url || "").filter(Boolean);
     }
 
     return new Response(

@@ -7,6 +7,25 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+async function getGeminiApiKey(): Promise<string | null> {
+  try {
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+    const { data } = await supabaseAdmin
+      .from("admin_settings")
+      .select("setting_value, is_enabled")
+      .eq("setting_key", "gemini_api_key")
+      .eq("is_enabled", true)
+      .maybeSingle();
+    if (data?.setting_value) return data.setting_value;
+  } catch (e) {
+    console.error("Failed to read admin_settings:", e);
+  }
+  return null;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -35,7 +54,6 @@ serve(async (req) => {
       const { data: { user } } = await supabase.auth.getUser(token);
 
       if (user) {
-        // Check if user has a paid plan
         const { data: sub } = await supabase
           .from("user_subscriptions")
           .select("plan_id, plans(price)")
@@ -86,9 +104,9 @@ serve(async (req) => {
     const wmFontSize = Number(settingsMap["watermark_font_size"]?.setting_value || "24");
     const wmLogoUrl = settingsMap["watermark_logo_url"]?.setting_value || "";
 
-    // Use Lovable AI to apply watermark by instructing it to add text overlay
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
+    // Get Gemini API key for watermark application
+    const apiKey = await getGeminiApiKey();
+    if (!apiKey) {
       return new Response(
         JSON.stringify({ image: imageBase64, watermarked: false }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -119,14 +137,14 @@ serve(async (req) => {
       contentParts.push({ type: "image_url", image_url: { url: wmLogoUrl } });
     }
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-pro-image-preview",
+        model: "gemini-2.0-flash-exp-image-generation",
         messages: [{ role: "user", content: contentParts }],
         modalities: ["image", "text"],
       }),
@@ -141,7 +159,20 @@ serve(async (req) => {
     }
 
     const data = await response.json();
-    const watermarkedImage = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    
+    // Extract image from response
+    let watermarkedImage = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    
+    // Fallback: Gemini native format
+    if (!watermarkedImage) {
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      for (const part of parts) {
+        if (part.inlineData?.data) {
+          watermarkedImage = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+          break;
+        }
+      }
+    }
 
     return new Response(
       JSON.stringify({
