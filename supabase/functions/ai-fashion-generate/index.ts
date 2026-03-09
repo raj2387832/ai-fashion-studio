@@ -40,15 +40,7 @@ serve(async (req) => {
         prompt = `You are a professional fashion photographer AI. Transform this casual photo into a professional ${options.style || "editorial"} fashion photoshoot image. Enhance the lighting, composition, and overall aesthetic to match a high-end fashion magazine look.`;
         break;
       case "object-remover":
-        prompt = `I have two images. The first is the original photo. The second is a black-and-white mask.
-
-TASK: Erase every region that is WHITE in the mask. Fill those erased regions with a plausible continuation of the surrounding background (floor, wall, sky, etc.).
-
-STRICT RULES:
-1. Do NOT add any new objects, people, characters, or elements that were not in the original.
-2. Do NOT modify, move, recolor, or alter anything in the BLACK mask regions. They must remain pixel-identical to the original.
-3. The output must have the EXACT same dimensions and framing as the original.
-4. Only output the final cleaned image, nothing else.`;
+        prompt = `Edit this image: remove and erase the areas/objects that are highlighted with a semi-transparent red overlay. Replace those red-highlighted regions with natural background that seamlessly blends with the surrounding area. Keep everything else exactly as it is. Do not add any new objects, people, or elements. Output only the cleaned image.`;
         break;
       default:
         return new Response(
