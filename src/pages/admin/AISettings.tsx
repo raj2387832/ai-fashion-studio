@@ -22,6 +22,7 @@ const toolProviders = [
 ];
 
 const AISettings = () => {
+  const { isDemo, guardDemo } = useDemoGuard();
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [loading, setLoading] = useState(true);
