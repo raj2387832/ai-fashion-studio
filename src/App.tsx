@@ -63,6 +63,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <DemoProvider>
           <Suspense fallback={<Loading />}>
             <Routes>
               {/* Public */}
