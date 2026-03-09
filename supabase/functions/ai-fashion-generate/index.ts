@@ -52,15 +52,11 @@ serve(async (req) => {
     // Build message content with user image + optional reference image
     const contentParts: any[] = [{ type: "text", text: prompt }];
 
-    // Add user's photo
-    if (imageBase64) {
+    // For object remover, use the overlay image (with red marks) as the main image
+    if (tool === "object-remover" && options.overlayBase64) {
+      contentParts.push({ type: "image_url", image_url: { url: options.overlayBase64 } });
+    } else if (imageBase64) {
       contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
-    }
-
-    // Add mask image for object remover
-    if (tool === "object-remover" && options.maskBase64) {
-      contentParts.push({ type: "text", text: "The following is the mask image. White areas indicate what to remove:" });
-      contentParts.push({ type: "image_url", image_url: { url: options.maskBase64 } });
     }
 
     // Add reference style image if provided (from admin content management)
