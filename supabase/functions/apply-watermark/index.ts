@@ -26,6 +26,38 @@ async function getGeminiApiKey(): Promise<string | null> {
   return null;
 }
 
+async function fetchWithRetry(url: string, options: RequestInit, maxRetries = 3): Promise<{ response: Response; errorBody?: string }> {
+  let lastResponse: Response | null = null;
+  let lastErrorBody = "";
+
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    lastResponse = await fetch(url, options);
+
+    if (lastResponse.status !== 429) {
+      return { response: lastResponse };
+    }
+
+    lastErrorBody = await lastResponse.text();
+
+    if (lastErrorBody.includes('"limit": 0') || lastErrorBody.includes("limit: 0")) {
+      return { response: lastResponse, errorBody: lastErrorBody };
+    }
+
+    if (attempt < maxRetries - 1) {
+      const retryAfter = lastResponse.headers.get("Retry-After");
+      let waitMs = Math.pow(2, attempt) * 2000 + Math.random() * 1000;
+      if (retryAfter) {
+        const parsed = parseInt(retryAfter, 10);
+        if (!isNaN(parsed) && parsed > 0) waitMs = parsed * 1000;
+      }
+      console.log(`Watermark rate limited, retrying in ${Math.round(waitMs)}ms (attempt ${attempt + 1}/${maxRetries})`);
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+
+  return { response: lastResponse!, errorBody: lastErrorBody };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -104,7 +136,6 @@ serve(async (req) => {
     const wmFontSize = Number(settingsMap["watermark_font_size"]?.setting_value || "24");
     const wmLogoUrl = settingsMap["watermark_logo_url"]?.setting_value || "";
 
-    // Get Gemini API key for watermark application
     const apiKey = await getGeminiApiKey();
     if (!apiKey) {
       return new Response(
@@ -137,21 +168,25 @@ serve(async (req) => {
       contentParts.push({ type: "image_url", image_url: { url: wmLogoUrl } });
     }
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash-image",
-        messages: [{ role: "user", content: contentParts }],
-        modalities: ["image", "text"],
-      }),
-    });
+    const { response, errorBody } = await fetchWithRetry(
+      `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "gemini-2.5-flash-image",
+          messages: [{ role: "user", content: contentParts }],
+          modalities: ["image", "text"],
+        }),
+      }
+    );
 
     if (!response.ok) {
-      console.error("Watermark AI error:", response.status);
+      console.error("Watermark AI error:", response.status, errorBody || "");
+      // Watermark failure is non-critical — return original image
       return new Response(
         JSON.stringify({ image: imageBase64, watermarked: false }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -159,10 +194,10 @@ serve(async (req) => {
     }
 
     const data = await response.json();
-    
+
     // Extract image from response
     let watermarkedImage = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-    
+
     // Fallback: Gemini native format
     if (!watermarkedImage) {
       const parts = data.candidates?.[0]?.content?.parts || [];
