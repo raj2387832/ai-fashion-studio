@@ -184,22 +184,29 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
       contentParts.push({ type: "image_url", image_url: { url: options.referenceImage } });
     }
 
-    const messages = [
-      { role: "user", content: contentParts.length === 1 ? prompt : contentParts },
-    ];
+    const geminiParts = [];
+    for (const part of (contentParts.length === 1 ? [{ type: "text", text: prompt }] : contentParts)) {
+      if (part.type === "text") {
+        geminiParts.push({ text: part.text });
+      } else if (part.type === "image_url") {
+        const url = part.image_url?.url || "";
+        if (url.startsWith("data:")) {
+          const match = url.match(/^data:([^;]+);base64,(.+)$/);
+          if (match) {
+            geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+          }
+        }
+      }
+    }
 
     const { response, errorBody } = await fetchWithRetry(
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-preview-image-generation:generateContent?key=${apiKey}`,
       {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "gemini-2.0-flash-exp",
-          messages,
-          modalities: ["image", "text"],
+          contents: [{ role: "user", parts: geminiParts }],
+          generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
         }),
       }
     );
@@ -221,21 +228,21 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
     const data = await response.json();
     let generatedImages = [];
 
-    const images = data.choices?.[0]?.message?.images || [];
-    generatedImages = images.map((img) => img.image_url?.url || "").filter(Boolean);
-
-    if (generatedImages.length === 0) {
-      const parts = data.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          generatedImages.push(`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`);
-        }
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    for (const part of parts) {
+      if (part.inlineData?.data) {
+        generatedImages.push(`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`);
       }
+    }
+
+    let textContent = "";
+    for (const part of parts) {
+      if (part.text) textContent += part.text;
     }
 
     res.json({
       images: generatedImages,
-      text: data.choices?.[0]?.message?.content || "",
+      text: textContent,
     });
   } catch (e) {
     console.error("ai-fashion-generate error:", e);
@@ -287,17 +294,13 @@ app.post("/api/generate-style-image", async (req, res) => {
     }
 
     const { response, errorBody } = await fetchWithRetry(
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-preview-image-generation:generateContent?key=${apiKey}`,
       {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "gemini-2.0-flash-exp",
-          messages: [{ role: "user", content: fullPrompt }],
-          modalities: ["image", "text"],
+          contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
+          generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
         }),
       }
     );
@@ -319,29 +322,11 @@ app.post("/api/generate-style-image", async (req, res) => {
     const data = await response.json();
     let imageUrl = "";
 
-    const choice = data.choices?.[0]?.message;
-    const imgs = choice?.images || [];
-    if (imgs.length > 0) imageUrl = imgs[0]?.image_url?.url || "";
-
-    if (!imageUrl && choice?.content) {
-      try {
-        const parts = typeof choice.content === "string" ? [] : choice.content || [];
-        for (const part of parts) {
-          if (part?.inline_data?.data) {
-            imageUrl = `data:${part.inline_data.mime_type || "image/png"};base64,${part.inline_data.data}`;
-            break;
-          }
-        }
-      } catch {}
-    }
-
-    if (!imageUrl) {
-      const parts = data.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
-          break;
-        }
+    const responseParts = data.candidates?.[0]?.content?.parts || [];
+    for (const part of responseParts) {
+      if (part.inlineData?.data) {
+        imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+        break;
       }
     }
 
