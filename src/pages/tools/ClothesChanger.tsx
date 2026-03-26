@@ -41,24 +41,17 @@ const ClothesChanger = () => {
 
   useEffect(() => {
     const fetchStyles = async () => {
-      const { data: activeData } = await supabase
-        .from("clothing_styles")
-        .select("id, name, category, image_url, prompt")
-        .eq("is_active", true)
-        .filter("tool_type", "eq", "clothes-changer")
-        .order("created_at", { ascending: true });
+      try {
+        const { data, error } = await supabase
+          .from("clothing_styles")
+          .select("id, name, category, image_url, prompt")
+          .eq("is_active", true)
+          .filter("tool_type", "eq", "clothes-changer")
+          .order("created_at", { ascending: true });
 
-      const { count: totalCount } = await supabase
-        .from("clothing_styles")
-        .select("id", { count: "exact", head: true })
-        .filter("tool_type", "eq", "clothes-changer");
-
-      const dbStyles = (activeData as ClothingStyle[]) || [];
-      const hasDbStyles = (totalCount ?? 0) > 0;
-
-      if (hasDbStyles) {
-        setStyles(dbStyles);
-      } else {
+        const dbStyles = (!error && data && data.length > 0) ? (data as ClothingStyle[]) : [];
+        setStyles(dbStyles.length > 0 ? dbStyles : DEFAULT_CLOTHING_STYLES);
+      } catch {
         setStyles(DEFAULT_CLOTHING_STYLES);
       }
       setLoadingStyles(false);
