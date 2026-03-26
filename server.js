@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import crypto from "crypto";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 
 const app = express();
@@ -7,6 +8,58 @@ app.use(cors());
 app.use(express.json({ limit: "50mb" }));
 
 const KEY_FILE = ".gemini-key.json";
+
+const DEFAULT_ADMIN = {
+  email: "admin@aifashionstudio.com",
+  password: "thewordofworldisthewayofliVING123@#",
+  id: "00000000-0000-0000-0000-000000000001",
+  full_name: "Super Admin",
+};
+
+const adminTokens = new Set();
+
+function generateToken() {
+  return crypto.randomBytes(48).toString("hex");
+}
+
+app.post("/api/admin-login", (req, res) => {
+  const { email, password } = req.body;
+  if (email === DEFAULT_ADMIN.email && password === DEFAULT_ADMIN.password) {
+    const token = generateToken();
+    adminTokens.add(token);
+    return res.json({
+      success: true,
+      token,
+      user: {
+        id: DEFAULT_ADMIN.id,
+        email: DEFAULT_ADMIN.email,
+        user_metadata: { full_name: DEFAULT_ADMIN.full_name },
+      },
+    });
+  }
+  return res.status(401).json({ error: "Invalid credentials" });
+});
+
+app.post("/api/admin-logout", (req, res) => {
+  const token = req.headers["x-admin-token"];
+  if (token) adminTokens.delete(token);
+  res.json({ success: true });
+});
+
+app.get("/api/admin-session", (req, res) => {
+  const token = req.headers["x-admin-token"];
+  if (token && adminTokens.has(token)) {
+    return res.json({
+      valid: true,
+      user: {
+        id: DEFAULT_ADMIN.id,
+        email: DEFAULT_ADMIN.email,
+        user_metadata: { full_name: DEFAULT_ADMIN.full_name },
+      },
+    });
+  }
+  res.json({ valid: false });
+});
 
 function getApiKey() {
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;

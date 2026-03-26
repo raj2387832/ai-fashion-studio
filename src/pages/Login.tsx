@@ -10,6 +10,8 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const DEMO_EMAIL = "demo@aifashionstudio.com";
 const DEMO_PASSWORD = "demo123456";
+const ADMIN_EMAIL = "admin@aifashionstudio.com";
+const ADMIN_PASSWORD = "thewordofworldisthewayofliVING123@#";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -37,6 +39,12 @@ const Login = () => {
     setEmail(DEMO_EMAIL);
     setPassword(DEMO_PASSWORD);
     toast.info("Demo credentials filled. Click 'Sign In' to continue.");
+  };
+
+  const fillAdmin = () => {
+    setEmail(ADMIN_EMAIL);
+    setPassword(ADMIN_PASSWORD);
+    toast.info("Admin credentials filled. Click 'Sign In' to continue.");
   };
 
   return (
@@ -86,7 +94,24 @@ const Login = () => {
           </CardHeader>
           <form onSubmit={handleLogin}>
             <CardContent className="space-y-5">
-              {/* Demo Account Info */}
+              <button
+                type="button"
+                onClick={fillAdmin}
+                className="w-full rounded-xl border border-orange-500/30 bg-orange-500/5 p-4 text-left hover:bg-orange-500/10 transition-colors"
+              >
+                <div className="flex items-center gap-2 text-sm font-medium text-orange-600 dark:text-orange-400">
+                  <Info className="h-4 w-4" />
+                  Admin Account
+                </div>
+                <p className="text-xs text-muted-foreground mt-1.5">
+                  Click to fill admin credentials — full owner access to all features.
+                </p>
+                <div className="mt-2 flex flex-col gap-1 rounded-lg bg-background/60 px-3 py-2 text-xs font-mono">
+                  <span><span className="text-muted-foreground">Email:</span> <span className="text-foreground font-medium">{ADMIN_EMAIL}</span></span>
+                  <span><span className="text-muted-foreground">Password:</span> <span className="text-foreground font-medium truncate">{"••••••••••••"}</span></span>
+                </div>
+              </button>
+
               <button
                 type="button"
                 onClick={fillDemo}

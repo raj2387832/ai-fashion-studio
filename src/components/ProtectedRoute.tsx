@@ -22,12 +22,11 @@ export const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 export const AdminRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading, isAdmin } = useAuth();
+  const { user, loading, isAdmin, isBuiltInAdmin } = useAuth();
   const { isDemo } = useDemo();
   const location = useLocation();
 
-  // Allow demo mode without auth
-  if (isDemo) {
+  if (isDemo || isBuiltInAdmin) {
     return <>{children}</>;
   }
 

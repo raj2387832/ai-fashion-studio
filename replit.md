@@ -18,7 +18,10 @@ npm run dev
 This starts both the Express API server (port 5001) and Vite dev server (port 5000). Vite proxies `/api/*` requests to Express.
 
 ## API Server (server.js)
-Handles AI-related endpoints:
+Handles AI-related and auth endpoints:
+- `POST /api/admin-login` — Built-in admin login (hardcoded credentials, works without DB)
+- `POST /api/admin-logout` — Built-in admin logout
+- `GET /api/admin-session` — Validate built-in admin session token
 - `POST /api/ai-fashion-generate` — Main AI image generation
 - `POST /api/apply-watermark` — Watermark processing
 - `POST /api/generate-style-image` — Style reference image generation
@@ -26,6 +29,15 @@ Handles AI-related endpoints:
 - `GET /api/api-key-status` — Check if API key is configured
 
 The Gemini API key is saved via the admin panel (Admin -> AI Settings) and stored in `.gemini-key.json` (gitignored).
+
+## Built-in Default Admin
+A hardcoded admin account exists that works regardless of database state:
+- **Email**: admin@aifashionstudio.com
+- **Password**: thewordofworldisthewayofliVING123@#
+- **Role**: owner (full access to all admin features)
+- Credentials are defined in `server.js` (DEFAULT_ADMIN object)
+- Login tries built-in admin first, then falls back to Supabase auth
+- Session token stored in localStorage; validated server-side on page reload
 
 ## Environment Variables
 - `VITE_SUPABASE_URL` — Supabase project URL
