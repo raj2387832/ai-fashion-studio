@@ -7,7 +7,8 @@ AI Fashion Studio is a React/TypeScript frontend application that lets users tra
 - **Frontend**: Vite + React 18 + TypeScript + Tailwind CSS + shadcn/ui (port 5000)
 - **API Server**: Express.js handling AI generation (port 5001, proxied via Vite)
 - **Auth & Database**: Supabase (hosted at obrkfzqlkkthseovmtww.supabase.co)
-- **AI Processing**: Local Express server calls Google Gemini API
+- **AI Processing**: Local Express server uses @google/genai SDK with Replit AI Integration (no API key needed)
+- **AI Model**: gemini-2.5-flash-image for all image generation
 - **Routing**: React Router v6
 - **State**: TanStack React Query + React Context
 
@@ -23,12 +24,15 @@ Handles AI-related and auth endpoints:
 - `POST /api/admin-logout` — Built-in admin logout
 - `GET /api/admin-session` — Validate built-in admin session token
 - `POST /api/ai-fashion-generate` — Main AI image generation
-- `POST /api/apply-watermark` — Watermark processing
+- `POST /api/apply-watermark` — Watermark processing (pass-through)
 - `POST /api/generate-style-image` — Style reference image generation
 - `POST /api/save-api-key` — Save Gemini API key from admin panel
 - `GET /api/api-key-status` — Check if API key is configured
 
-The Gemini API key is saved via the admin panel (Admin -> AI Settings) and stored in `.gemini-key.json` (gitignored).
+## AI Provider Priority
+1. **Replit AI Integration** (auto-configured via `AI_INTEGRATIONS_GEMINI_API_KEY` + `AI_INTEGRATIONS_GEMINI_BASE_URL`) — no API key needed, billed to Replit credits
+2. **Environment variable** (`GEMINI_API_KEY`)
+3. **Manual key** saved via admin panel to `.gemini-key.json` (gitignored)
 
 ## Built-in Default Admin
 A hardcoded admin account exists that works regardless of database state:
@@ -43,7 +47,9 @@ A hardcoded admin account exists that works regardless of database state:
 - `VITE_SUPABASE_URL` — Supabase project URL
 - `VITE_SUPABASE_PUBLISHABLE_KEY` — Supabase anon/public key
 - `VITE_SUPABASE_PROJECT_ID` — Supabase project ID
-- `GEMINI_API_KEY` (optional) — Can also be set via admin panel
+- `AI_INTEGRATIONS_GEMINI_API_KEY` — Replit-managed Gemini API key (auto-set)
+- `AI_INTEGRATIONS_GEMINI_BASE_URL` — Replit-managed Gemini base URL (auto-set)
+- `GEMINI_API_KEY` (optional) — Manual fallback, can also be set via admin panel
 
 ## Key Pages
 - `/` — Landing page
@@ -51,7 +57,7 @@ A hardcoded admin account exists that works regardless of database state:
 - `/dashboard` — User dashboard (protected)
 - `/tools/clothes-changer`, `/tools/outfit-generator`, etc. — AI tools (protected)
 - `/admin/*` — Admin panel (admin/owner role required)
-- `/admin/ai-settings` — Configure Gemini API key
+- `/admin/ai-settings` — Configure AI provider / view status
 - `/pricing`, `/docs`, `/demo` — Public pages
 
 ## User Roles

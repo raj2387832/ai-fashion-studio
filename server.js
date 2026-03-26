@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import crypto from "crypto";
 import { readFileSync, writeFileSync, existsSync } from "fs";
+import { GoogleGenAI, Modality } from "@google/genai";
 
 const app = express();
 app.use(cors());
@@ -62,6 +63,7 @@ app.get("/api/admin-session", (req, res) => {
 });
 
 function getApiKey() {
+  if (process.env.AI_INTEGRATIONS_GEMINI_API_KEY) return process.env.AI_INTEGRATIONS_GEMINI_API_KEY;
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
   try {
     if (existsSync(KEY_FILE)) {
@@ -72,36 +74,25 @@ function getApiKey() {
   return null;
 }
 
-function saveApiKey(key) {
-  writeFileSync(KEY_FILE, JSON.stringify({ key }), "utf8");
+function getGeminiClient() {
+  if (process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL) {
+    return new GoogleGenAI({
+      apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+      httpOptions: {
+        apiVersion: "",
+        baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
+      },
+    });
+  }
+  const key = getApiKey();
+  if (key) {
+    return new GoogleGenAI({ apiKey: key });
+  }
+  return null;
 }
 
-async function fetchWithRetry(url, options, maxRetries = 3) {
-  let lastResponse = null;
-  let lastErrorBody = "";
-
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    lastResponse = await fetch(url, options);
-    if (lastResponse.status !== 429) return { response: lastResponse };
-
-    lastErrorBody = await lastResponse.text();
-    if (lastErrorBody.includes('"limit": 0') || lastErrorBody.includes("limit: 0")) {
-      return { response: lastResponse, errorBody: lastErrorBody };
-    }
-
-    if (attempt < maxRetries - 1) {
-      const retryAfter = lastResponse.headers.get("Retry-After");
-      let waitMs = Math.pow(2, attempt) * 2000 + Math.random() * 1000;
-      if (retryAfter) {
-        const parsed = parseInt(retryAfter, 10);
-        if (!isNaN(parsed) && parsed > 0) waitMs = parsed * 1000;
-      }
-      console.log(`Rate limited, retrying in ${Math.round(waitMs)}ms (attempt ${attempt + 1}/${maxRetries})`);
-      await new Promise((r) => setTimeout(r, waitMs));
-    }
-  }
-
-  return { response: lastResponse, errorBody: lastErrorBody };
+function saveApiKey(key) {
+  writeFileSync(KEY_FILE, JSON.stringify({ key }), "utf8");
 }
 
 app.post("/api/save-api-key", (req, res) => {
@@ -119,17 +110,19 @@ app.post("/api/save-api-key", (req, res) => {
 });
 
 app.get("/api/api-key-status", (req, res) => {
+  const hasReplit = !!(process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL);
   const key = getApiKey();
   res.json({
-    configured: !!key,
-    maskedKey: key ? key.slice(0, 6) + "..." + key.slice(-4) : null,
+    configured: hasReplit || !!key,
+    provider: hasReplit ? "Replit AI Integration" : (key ? "Manual API Key" : null),
+    maskedKey: hasReplit ? "Replit-managed" : (key ? key.slice(0, 6) + "..." + key.slice(-4) : null),
   });
 });
 
 app.post("/api/ai-fashion-generate", async (req, res) => {
   try {
-    const apiKey = getApiKey();
-    if (!apiKey) {
+    const ai = getGeminiClient();
+    if (!ai) {
       return res.status(503).json({ error: "AI provider not configured. Please add your Google Gemini API key in Admin -> AI Settings." });
     }
 
@@ -158,16 +151,23 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
         return res.status(400).json({ error: "Unknown tool specified" });
     }
 
-    const contentParts = [{ type: "text", text: prompt }];
+    const geminiParts = [];
+
+    geminiParts.push({ text: prompt });
 
     if (tool === "object-remover") {
-      if (imageBase64) contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
+      if (imageBase64) {
+        const match = imageBase64.match(/^data:([^;]+);base64,(.+)$/);
+        if (match) geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+      }
       if (options.overlayBase64) {
-        contentParts.push({ type: "text", text: "Above is the original. Below is the same image with RED paint marking areas to remove:" });
-        contentParts.push({ type: "image_url", image_url: { url: options.overlayBase64 } });
+        geminiParts.push({ text: "Above is the original. Below is the same image with RED paint marking areas to remove:" });
+        const match = options.overlayBase64.match(/^data:([^;]+);base64,(.+)$/);
+        if (match) geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
       }
     } else if (imageBase64) {
-      contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
+      const match = imageBase64.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
     }
 
     if (options.referenceImage) {
@@ -180,63 +180,29 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
         : tool === "fashion-photoshoot"
         ? "REFERENCE STYLE IMAGE BELOW — This is the EXACT photographic style to replicate. Match this lighting setup, color grading, mood, composition style, and artistic direction precisely:"
         : "The following reference image shows the desired style/aesthetic. Use it as visual reference:";
-      contentParts.push({ type: "text", text: refInstruction });
-      contentParts.push({ type: "image_url", image_url: { url: options.referenceImage } });
+      geminiParts.push({ text: refInstruction });
+      const match = options.referenceImage.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
     }
 
-    const geminiParts = [];
-    for (const part of (contentParts.length === 1 ? [{ type: "text", text: prompt }] : contentParts)) {
-      if (part.type === "text") {
-        geminiParts.push({ text: part.text });
-      } else if (part.type === "image_url") {
-        const url = part.image_url?.url || "";
-        if (url.startsWith("data:")) {
-          const match = url.match(/^data:([^;]+);base64,(.+)$/);
-          if (match) {
-            geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
-          }
-        }
-      }
-    }
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash-image",
+      contents: [{ role: "user", parts: geminiParts }],
+      config: {
+        responseModalities: [Modality.TEXT, Modality.IMAGE],
+      },
+    });
 
-    const { response, errorBody } = await fetchWithRetry(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: geminiParts }],
-          generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      if (response.status === 429) {
-        const isDailyExhausted = errorBody && (errorBody.includes('"limit": 0') || errorBody.includes("limit: 0"));
-        return res.status(429).json({
-          error: isDailyExhausted
-            ? "Daily AI quota exhausted. Please wait until tomorrow or upgrade to a paid Google AI plan."
-            : "Rate limit exceeded. Please try again in a moment.",
-        });
-      }
-      const errText = errorBody || (await response.text());
-      console.error("AI API error:", response.status, errText);
-      return res.status(500).json({ error: "AI generation failed. Please check the API key in Admin -> AI Settings." });
-    }
-
-    const data = await response.json();
+    const candidate = response.candidates?.[0];
+    const responseParts = candidate?.content?.parts || [];
     let generatedImages = [];
-
-    const parts = data.candidates?.[0]?.content?.parts || [];
-    for (const part of parts) {
-      if (part.inlineData?.data) {
-        generatedImages.push(`data:${part.inlineData.mimeType};base64,${part.inlineData.data}`);
-      }
-    }
-
     let textContent = "";
-    for (const part of parts) {
+
+    for (const part of responseParts) {
+      if (part.inlineData?.data) {
+        const mimeType = part.inlineData.mimeType || "image/png";
+        generatedImages.push(`data:${mimeType};base64,${part.inlineData.data}`);
+      }
       if (part.text) textContent += part.text;
     }
 
@@ -245,7 +211,10 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
       text: textContent,
     });
   } catch (e) {
-    console.error("ai-fashion-generate error:", e);
+    console.error("ai-fashion-generate error:", e.message || e);
+    if (e.message?.includes("429") || e.message?.includes("quota") || e.message?.includes("rate limit")) {
+      return res.status(429).json({ error: "Rate limit exceeded. Please try again in a moment." });
+    }
     res.status(500).json({ error: e.message || "Unknown error" });
   }
 });
@@ -263,8 +232,8 @@ app.post("/api/apply-watermark", async (req, res) => {
 
 app.post("/api/generate-style-image", async (req, res) => {
   try {
-    const apiKey = getApiKey();
-    if (!apiKey) {
+    const ai = getGeminiClient();
+    if (!ai) {
       return res.status(503).json({ error: "AI provider not configured. Please add your Google Gemini API key in Admin -> AI Settings." });
     }
 
@@ -293,39 +262,22 @@ app.post("/api/generate-style-image", async (req, res) => {
         break;
     }
 
-    const { response, errorBody } = await fetchWithRetry(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
-          generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
-        }),
-      }
-    );
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash-image",
+      contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
+      config: {
+        responseModalities: [Modality.TEXT, Modality.IMAGE],
+      },
+    });
 
-    if (!response.ok) {
-      if (response.status === 429) {
-        const isDailyExhausted = errorBody && (errorBody.includes('"limit": 0') || errorBody.includes("limit: 0"));
-        return res.status(429).json({
-          error: isDailyExhausted
-            ? "Daily AI quota exhausted. Please wait until tomorrow or upgrade to a paid Google AI plan."
-            : "Rate limit exceeded. Please try again in a moment.",
-        });
-      }
-      const errText = errorBody || (await response.text());
-      console.error("AI API error:", response.status, errText);
-      return res.status(500).json({ error: "AI generation failed. Check your API key in Admin -> AI Settings." });
-    }
-
-    const data = await response.json();
+    const candidate = response.candidates?.[0];
+    const responseParts = candidate?.content?.parts || [];
     let imageUrl = "";
 
-    const responseParts = data.candidates?.[0]?.content?.parts || [];
     for (const part of responseParts) {
       if (part.inlineData?.data) {
-        imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+        const mimeType = part.inlineData.mimeType || "image/png";
+        imageUrl = `data:${mimeType};base64,${part.inlineData.data}`;
         break;
       }
     }
@@ -334,19 +286,29 @@ app.post("/api/generate-style-image", async (req, res) => {
 
     res.json({ image: imageUrl });
   } catch (e) {
-    console.error("generate-style-image error:", e);
+    console.error("generate-style-image error:", e.message || e);
+    if (e.message?.includes("429") || e.message?.includes("quota") || e.message?.includes("rate limit")) {
+      return res.status(429).json({ error: "Rate limit exceeded. Please try again in a moment." });
+    }
     res.status(500).json({ error: e.message || "Unknown error" });
   }
 });
 
 app.get("/api/health", (req, res) => {
-  const key = getApiKey();
-  res.json({ status: "ok", aiConfigured: !!key });
+  const ai = getGeminiClient();
+  res.json({ status: "ok", aiConfigured: !!ai });
 });
 
 const PORT = process.env.API_PORT || 5001;
 app.listen(PORT, "0.0.0.0", () => {
+  const hasReplit = !!(process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL);
   const key = getApiKey();
   console.log(`API server running on port ${PORT}`);
-  console.log(`Gemini API key: ${key ? "configured" : "NOT configured — add via Admin -> AI Settings"}`);
+  if (hasReplit) {
+    console.log("AI Provider: Replit AI Integration (no API key needed)");
+  } else if (key) {
+    console.log("AI Provider: Manual API key");
+  } else {
+    console.log("AI Provider: NOT configured — add via Admin -> AI Settings");
+  }
 });

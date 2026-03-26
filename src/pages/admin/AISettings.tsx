@@ -10,14 +10,14 @@ import { toast } from "sonner";
 import { useDemoGuard } from "@/hooks/use-demo-guard";
 
 const toolProviders = [
-  { tool: "Clothes Changer", model: "Gemini 2.0 Flash", status: "Active" },
-  { tool: "Outfit Generator", model: "Gemini 2.0 Flash", status: "Active" },
-  { tool: "Background Changer", model: "Gemini 2.0 Flash", status: "Active" },
-  { tool: "Fashion Photoshoot", model: "Gemini 2.0 Flash", status: "Active" },
-  { tool: "Image Generator", model: "Gemini 2.0 Flash", status: "Active" },
-  { tool: "Object Remover", model: "Gemini 2.0 Flash", status: "Active" },
-  { tool: "Style Preview Generator", model: "Gemini 2.0 Flash", status: "Active" },
-  { tool: "Watermark Applicator", model: "Gemini 2.0 Flash", status: "Active" },
+  { tool: "Clothes Changer", model: "Gemini 2.5 Flash Image", status: "Active" },
+  { tool: "Outfit Generator", model: "Gemini 2.5 Flash Image", status: "Active" },
+  { tool: "Background Changer", model: "Gemini 2.5 Flash Image", status: "Active" },
+  { tool: "Fashion Photoshoot", model: "Gemini 2.5 Flash Image", status: "Active" },
+  { tool: "Image Generator", model: "Gemini 2.5 Flash Image", status: "Active" },
+  { tool: "Object Remover", model: "Gemini 2.5 Flash Image", status: "Active" },
+  { tool: "Style Preview Generator", model: "Gemini 2.5 Flash Image", status: "Active" },
+  { tool: "Watermark Applicator", model: "Pass-through", status: "Active" },
 ];
 
 const AISettings = () => {
@@ -28,11 +28,13 @@ const AISettings = () => {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [isConfigured, setIsConfigured] = useState(false);
+  const [provider, setProvider] = useState<string | null>(null);
 
   useEffect(() => {
     if (isDemo) {
       setApiKey("AIzaSy...RE");
       setIsConfigured(true);
+      setProvider("Demo Mode");
       setLoading(false);
       return;
     }
@@ -43,6 +45,7 @@ const AISettings = () => {
         if (data.configured) {
           setIsConfigured(true);
           setApiKey(data.maskedKey || "");
+          setProvider(data.provider || null);
         }
       } catch {}
       setLoading(false);
@@ -115,7 +118,14 @@ const AISettings = () => {
                 <CheckCircle2 className="h-5 w-5 text-green-500 shrink-0" />
                 <div>
                   <p className="font-medium text-foreground">AI Provider Connected</p>
-                  <p className="text-sm text-muted-foreground">Google Gemini API key is configured and active.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {provider === "Replit AI Integration"
+                      ? "Using Replit AI Integration — no API key needed. Charges billed to your Replit credits."
+                      : "Google Gemini API key is configured and active."}
+                  </p>
+                  {provider && (
+                    <Badge variant="outline" className="mt-1 text-xs">{provider}</Badge>
+                  )}
                 </div>
               </>
             ) : (
