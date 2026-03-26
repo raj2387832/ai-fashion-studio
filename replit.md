@@ -11,16 +11,15 @@ AI Fashion Studio is a React/TypeScript frontend application that lets users tra
 - **State**: TanStack React Query + React Context
 
 ## Running the App
-The app runs as a pure Vite dev server. Start it with:
+The app runs as a pure Vite dev server on port 5000. Start it with:
 ```
 npm run dev
 ```
-It listens on port 5000.
 
 ## Environment Variables
-Stored as Replit environment variables:
+Set as Replit shared environment variables:
 - `VITE_SUPABASE_URL` — Supabase project URL
-- `VITE_SUPABASE_PUBLISHABLE_KEY` — Supabase anon/public key
+- `VITE_SUPABASE_PUBLISHABLE_KEY` — Supabase anon/public key (safe to expose in frontend)
 - `VITE_SUPABASE_PROJECT_ID` — Supabase project ID
 
 ## Key Pages
@@ -42,3 +41,9 @@ Deployed on the hosted Supabase project (not run locally):
 - `apply-watermark` — Adds watermark for free-plan users
 - `generate-style-image` — Generates style reference images
 - `admin-manage-user` — Admin user management actions
+
+## Replit Migration Notes
+- Installed npm dependencies (`npm install`) to fix missing `vite` binary
+- Set Supabase env vars as Replit shared env vars
+- App is a static frontend — no server needed beyond Vite dev server
+- Supabase handles all backend logic (auth, DB, edge functions) externally
