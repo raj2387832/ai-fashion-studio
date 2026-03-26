@@ -31,7 +31,7 @@ const TOOL_CONFIG: Record<string, {
   promptLabel: string; promptPlaceholder: string; promptHint: string;
 }> = {
   "clothes-changer": {
-    categories: ["Casual", "Formal", "Ethnic", "Athletic", "Outerwear", "Streetwear", "Traditional"],
+    categories: ["Casual", "Formal", "Ethnic", "Athletic", "Outerwear", "Streetwear", "Traditional", "Anime"],
     nameLabel: "Clothing Name", namePlaceholder: "e.g. Bomber Jacket",
     promptLabel: "Clothing Description (AI Prompt)", promptPlaceholder: "A black leather bomber jacket...",
     promptHint: "Describe the clothing item in detail.",

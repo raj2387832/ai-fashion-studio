@@ -51,6 +51,15 @@ A hardcoded admin account exists that works regardless of database state:
 - `AI_INTEGRATIONS_GEMINI_BASE_URL` — Replit-managed Gemini base URL (auto-set)
 - `GEMINI_API_KEY` (optional) — Manual fallback, can also be set via admin panel
 
+## Clothing Styles
+- Styles are stored in the Supabase `clothing_styles` table (columns: id, name, category, image_url, prompt, is_active, tool_type)
+- 40 built-in default styles are defined in `src/data/default-clothing-styles.ts` as a fallback when the DB is empty
+- Categories: Casual, Formal, Streetwear, Athletic, Traditional, Anime, Ethnic, Outerwear
+- Anime styles include: AOT Scout/Military, Death Note (Light/L), Naruto, Sasuke, Goku, Tanjiro, Gojo, Luffy, Deku, Loid Forger, Denji
+- Defaults only apply when zero clothes-changer entries exist in the DB; once admin adds any, DB is the sole source of truth
+- The Clothes Changer page has category filter tabs for easy browsing
+- Admin can manage styles via `/admin/content-management`
+
 ## Key Pages
 - `/` — Landing page
 - `/login`, `/signup`, `/forgot-password`, `/reset-password` — Auth
