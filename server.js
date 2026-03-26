@@ -1,11 +1,27 @@
 import express from "express";
 import cors from "cors";
+import { readFileSync, writeFileSync, existsSync } from "fs";
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "50mb" }));
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const KEY_FILE = ".gemini-key.json";
+
+function getApiKey() {
+  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  try {
+    if (existsSync(KEY_FILE)) {
+      const data = JSON.parse(readFileSync(KEY_FILE, "utf8"));
+      if (data.key) return data.key;
+    }
+  } catch {}
+  return null;
+}
+
+function saveApiKey(key) {
+  writeFileSync(KEY_FILE, JSON.stringify({ key }), "utf8");
+}
 
 async function fetchWithRetry(url, options, maxRetries = 3) {
   let lastResponse = null;
@@ -35,10 +51,33 @@ async function fetchWithRetry(url, options, maxRetries = 3) {
   return { response: lastResponse, errorBody: lastErrorBody };
 }
 
+app.post("/api/save-api-key", (req, res) => {
+  try {
+    const { key } = req.body;
+    if (!key || typeof key !== "string" || !key.trim()) {
+      return res.status(400).json({ error: "API key is required" });
+    }
+    saveApiKey(key.trim());
+    console.log("Gemini API key saved via admin panel");
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/api-key-status", (req, res) => {
+  const key = getApiKey();
+  res.json({
+    configured: !!key,
+    maskedKey: key ? key.slice(0, 6) + "..." + key.slice(-4) : null,
+  });
+});
+
 app.post("/api/ai-fashion-generate", async (req, res) => {
   try {
-    if (!GEMINI_API_KEY) {
-      return res.status(503).json({ error: "AI provider not configured. Please set the GEMINI_API_KEY environment variable." });
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      return res.status(503).json({ error: "AI provider not configured. Please add your Google Gemini API key in Admin -> AI Settings." });
     }
 
     const { tool, imageBase64, options = {} } = req.body;
@@ -101,7 +140,7 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${GEMINI_API_KEY}`,
+          Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -123,7 +162,7 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
       }
       const errText = errorBody || (await response.text());
       console.error("AI API error:", response.status, errText);
-      return res.status(500).json({ error: "AI generation failed. Please check the API key." });
+      return res.status(500).json({ error: "AI generation failed. Please check the API key in Admin -> AI Settings." });
     }
 
     const data = await response.json();
@@ -164,8 +203,9 @@ app.post("/api/apply-watermark", async (req, res) => {
 
 app.post("/api/generate-style-image", async (req, res) => {
   try {
-    if (!GEMINI_API_KEY) {
-      return res.status(503).json({ error: "AI provider not configured. Please set the GEMINI_API_KEY environment variable." });
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      return res.status(503).json({ error: "AI provider not configured. Please add your Google Gemini API key in Admin -> AI Settings." });
     }
 
     const { prompt, toolType } = req.body;
@@ -198,7 +238,7 @@ app.post("/api/generate-style-image", async (req, res) => {
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${GEMINI_API_KEY}`,
+          Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -220,7 +260,7 @@ app.post("/api/generate-style-image", async (req, res) => {
       }
       const errText = errorBody || (await response.text());
       console.error("AI API error:", response.status, errText);
-      return res.status(500).json({ error: "AI generation failed. Check your API key." });
+      return res.status(500).json({ error: "AI generation failed. Check your API key in Admin -> AI Settings." });
     }
 
     const data = await response.json();
@@ -262,11 +302,13 @@ app.post("/api/generate-style-image", async (req, res) => {
 });
 
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", aiConfigured: !!GEMINI_API_KEY });
+  const key = getApiKey();
+  res.json({ status: "ok", aiConfigured: !!key });
 });
 
 const PORT = process.env.API_PORT || 5001;
 app.listen(PORT, "0.0.0.0", () => {
+  const key = getApiKey();
   console.log(`API server running on port ${PORT}`);
-  console.log(`Gemini API key: ${GEMINI_API_KEY ? "configured" : "NOT configured"}`);
+  console.log(`Gemini API key: ${key ? "configured" : "NOT configured — add via Admin -> AI Settings"}`);
 });

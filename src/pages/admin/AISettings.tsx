@@ -7,18 +7,17 @@ import { Label } from "@/components/ui/label";
 import { Sparkles, CheckCircle2, Info, Zap, Shield, AlertCircle, Eye, EyeOff, Loader2, ExternalLink, Save } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { useDemoGuard } from "@/hooks/use-demo-guard";
 
 const toolProviders = [
-  { tool: "Clothes Changer", model: "Gemini 3 Pro Image", status: "Active" },
-  { tool: "Outfit Generator", model: "Gemini 3 Pro Image", status: "Active" },
-  { tool: "Background Changer", model: "Gemini 3 Pro Image", status: "Active" },
-  { tool: "Fashion Photoshoot", model: "Gemini 3 Pro Image", status: "Active" },
-  { tool: "Image Generator", model: "Gemini 3 Pro Image", status: "Active" },
-  { tool: "Object Remover", model: "Gemini 3 Pro Image", status: "Active" },
-  { tool: "Style Preview Generator", model: "Gemini 3 Pro Image", status: "Active" },
-  { tool: "Watermark Applicator", model: "Gemini 3 Pro Image", status: "Active" },
+  { tool: "Clothes Changer", model: "Gemini 2.0 Flash", status: "Active" },
+  { tool: "Outfit Generator", model: "Gemini 2.0 Flash", status: "Active" },
+  { tool: "Background Changer", model: "Gemini 2.0 Flash", status: "Active" },
+  { tool: "Fashion Photoshoot", model: "Gemini 2.0 Flash", status: "Active" },
+  { tool: "Image Generator", model: "Gemini 2.0 Flash", status: "Active" },
+  { tool: "Object Remover", model: "Gemini 2.0 Flash", status: "Active" },
+  { tool: "Style Preview Generator", model: "Gemini 2.0 Flash", status: "Active" },
+  { tool: "Watermark Applicator", model: "Gemini 2.0 Flash", status: "Active" },
 ];
 
 const AISettings = () => {
@@ -32,21 +31,20 @@ const AISettings = () => {
 
   useEffect(() => {
     if (isDemo) {
-      setApiKey("AIzaSy•••••••••••••••••••••••••RE");
+      setApiKey("AIzaSy...RE");
       setIsConfigured(true);
       setLoading(false);
       return;
     }
     const load = async () => {
-      const { data } = await supabase
-        .from("admin_settings")
-        .select("setting_value, is_enabled")
-        .eq("setting_key", "gemini_api_key")
-        .maybeSingle();
-      if (data?.setting_value) {
-        setApiKey(data.setting_value);
-        setIsConfigured(true);
-      }
+      try {
+        const response = await fetch("/api/api-key-status");
+        const data = await response.json();
+        if (data.configured) {
+          setIsConfigured(true);
+          setApiKey(data.maskedKey || "");
+        }
+      } catch {}
       setLoading(false);
     };
     load();
@@ -56,17 +54,22 @@ const AISettings = () => {
     if (!apiKey.trim()) { toast.error("Please enter an API key"); return; }
     if (guardDemo("Saving API key")) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("admin_settings")
-      .upsert({
-        setting_key: "gemini_api_key",
-        setting_value: apiKey.trim(),
-        is_enabled: true,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "setting_key" });
-
-    if (error) toast.error("Failed to save API key");
-    else { toast.success("API key saved successfully"); setIsConfigured(true); }
+    try {
+      const response = await fetch("/api/save-api-key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: apiKey.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        toast.error(data.error || "Failed to save API key");
+      } else {
+        toast.success("API key saved successfully");
+        setIsConfigured(true);
+      }
+    } catch {
+      toast.error("Failed to save API key");
+    }
     setSaving(false);
   };
 
@@ -81,15 +84,13 @@ const AISettings = () => {
       });
       const data = await response.json();
       if (!response.ok || data?.error) throw new Error(data?.error || "Test failed");
-      if (data?.image) toast.success("✅ AI connection working! Image generated successfully.");
+      if (data?.image) toast.success("AI connection working! Image generated successfully.");
       else toast.error("Test returned no image");
     } catch (e: any) {
       toast.error(e.message || "AI connection test failed");
     }
     setTesting(false);
   };
-
-  const maskedKey = apiKey ? apiKey.slice(0, 6) + "•".repeat(Math.max(0, apiKey.length - 10)) + apiKey.slice(-4) : "";
 
   if (loading) {
     return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
@@ -106,7 +107,6 @@ const AISettings = () => {
         <p className="mt-1 text-muted-foreground">Configure your Google Gemini API key to power all AI tools.</p>
       </motion.div>
 
-      {/* Status Banner */}
       <Card className={isConfigured ? "border-green-500/30 bg-green-500/5" : "border-destructive/30 bg-destructive/5"}>
         <CardContent className="p-4">
           <div className="flex items-center gap-3">
@@ -131,12 +131,11 @@ const AISettings = () => {
         </CardContent>
       </Card>
 
-      {/* API Key Configuration */}
       <Card className="border-border">
         <CardHeader>
           <CardTitle className="font-serif text-lg">Google Gemini API Key</CardTitle>
           <CardDescription>
-            This key powers all AI image generation and editing tools. 
+            This key powers all AI image generation and editing tools.
             Get your API key from{" "}
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-primary underline inline-flex items-center gap-1">
               Google AI Studio <ExternalLink className="h-3 w-3" />
@@ -187,20 +186,19 @@ const AISettings = () => {
             </ol>
             <p className="text-xs text-muted-foreground mt-2">
               <Shield className="h-3 w-3 inline mr-1" />
-              Your API key is stored securely and only accessed by backend functions.
+              Your API key is stored securely on the server and never exposed to users.
             </p>
           </div>
         </CardContent>
       </Card>
 
-      {/* Tool → Model Mapping */}
       <Card className="border-border">
         <CardHeader>
           <div className="flex items-center gap-2">
             <Info className="h-5 w-5 text-primary" />
-            <CardTitle className="font-serif text-lg">Tool → AI Model Mapping</CardTitle>
+            <CardTitle className="font-serif text-lg">Tool to AI Model Mapping</CardTitle>
           </div>
-          <CardDescription>Each tool uses Google Gemini 3 Pro Image for generation.</CardDescription>
+          <CardDescription>Each tool uses Google Gemini 2.0 Flash for generation.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -238,7 +236,6 @@ const AISettings = () => {
         </CardContent>
       </Card>
 
-      {/* Rate Limits Info */}
       <Card className="border-border">
         <CardHeader>
           <CardTitle className="font-serif text-lg">Rate Limits & Usage</CardTitle>
