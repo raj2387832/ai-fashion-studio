@@ -121,8 +121,13 @@ const ContentManagement = () => {
     if (!formPrompt.trim()) { toast.error("Enter a prompt"); return; }
     setGenerating(true); setPreviewImage(null);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-style-image", { body: { prompt: formPrompt.trim(), toolType: formToolType } });
-      if (error) throw new Error(error.message);
+      const response = await fetch("/api/generate-style-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: formPrompt.trim(), toolType: formToolType }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error || "Generation failed");
       if (data?.error) throw new Error(data.error);
       if (!data?.image) throw new Error("No image generated");
       setPreviewImage(data.image);

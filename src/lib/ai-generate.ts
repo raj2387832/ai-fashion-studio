@@ -8,10 +8,13 @@ interface GenerateOptions {
 
 async function applyWatermark(imageBase64: string): Promise<string> {
   try {
-    const { data, error } = await supabase.functions.invoke("apply-watermark", {
-      body: { imageBase64 },
+    const response = await fetch("/api/apply-watermark", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageBase64 }),
     });
-    if (error || !data?.image) return imageBase64;
+    const data = await response.json();
+    if (!data?.image) return imageBase64;
     return data.image;
   } catch {
     return imageBase64;
@@ -29,17 +32,20 @@ async function saveGeneration(toolName: string, outputUrl: string) {
       status: "completed",
     });
   } catch {
-    // silently fail - don't block the user experience
   }
 }
 
 export async function aiGenerate({ tool, imageBase64, options = {} }: GenerateOptions): Promise<string[]> {
-  const { data, error } = await supabase.functions.invoke("ai-fashion-generate", {
-    body: { tool, imageBase64, options },
+  const response = await fetch("/api/ai-fashion-generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tool, imageBase64, options }),
   });
 
-  if (error) {
-    throw new Error(error.message || "AI generation failed");
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data?.error || "AI generation failed");
   }
 
   if (data?.error) {
@@ -48,10 +54,8 @@ export async function aiGenerate({ tool, imageBase64, options = {} }: GenerateOp
 
   const images: string[] = data?.images?.filter((url: string) => url) || [];
 
-  // Apply watermark to each generated image (edge function checks plan internally)
   const watermarked = await Promise.all(images.map(img => applyWatermark(img)));
 
-  // Save each generation to history
   await Promise.all(watermarked.map(img => saveGeneration(tool, img)));
 
   return watermarked;

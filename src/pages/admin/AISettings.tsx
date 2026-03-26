@@ -74,10 +74,13 @@ const AISettings = () => {
     if (guardDemo("Testing connection")) return;
     setTesting(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-style-image", {
-        body: { prompt: "A simple white t-shirt on a white background", toolType: "clothes-changer" },
+      const response = await fetch("/api/generate-style-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: "A simple white t-shirt on a white background", toolType: "clothes-changer" }),
       });
-      if (error || data?.error) throw new Error(data?.error || error?.message || "Test failed");
+      const data = await response.json();
+      if (!response.ok || data?.error) throw new Error(data?.error || "Test failed");
       if (data?.image) toast.success("✅ AI connection working! Image generated successfully.");
       else toast.error("Test returned no image");
     } catch (e: any) {
