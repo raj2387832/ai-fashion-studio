@@ -3,7 +3,7 @@ import cors from "cors";
 import crypto from "crypto";
 import path from "path";
 import { fileURLToPath } from "url";
-import { readFileSync, writeFileSync, existsSync } from "fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
 import { GoogleGenAI, Modality } from "@google/genai";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -302,6 +302,25 @@ app.post("/api/generate-style-image", async (req, res) => {
 app.get("/api/health", (req, res) => {
   const ai = getGeminiClient();
   res.json({ status: "ok", aiConfigured: !!ai });
+});
+
+app.post("/api/upload", (req, res) => {
+  try {
+    const { fileData, fileName, contentType } = req.body;
+    if (!fileData || !fileName) return res.status(400).json({ error: "Missing fileData or fileName" });
+
+    const uploadsDir = path.join(__dirname, "public", "uploads");
+    if (!existsSync(uploadsDir)) mkdirSync(uploadsDir, { recursive: true });
+
+    const ext = fileName.split(".").pop() || "png";
+    const safeName = `upload-${Date.now()}.${ext}`;
+    const base64Data = fileData.replace(/^data:[^;]+;base64,/, "");
+    writeFileSync(path.join(uploadsDir, safeName), Buffer.from(base64Data, "base64"));
+
+    res.json({ url: `/uploads/${safeName}` });
+  } catch (e) {
+    res.status(500).json({ error: e.message || "Upload failed" });
+  }
 });
 
 const distPath = path.join(__dirname, "dist");

@@ -86,13 +86,24 @@ const WatermarkSettings = () => {
     const file = e.target.files?.[0]; if (!file) return;
     setUploading(true);
     try {
-      const fileName = `watermark-logo-${Date.now()}.${file.name.split(".").pop()}`;
-      const { error } = await supabase.storage.from("style-images").upload(fileName, file, { contentType: file.type, upsert: true });
-      if (error) throw error;
-      const { data: urlData } = supabase.storage.from("style-images").getPublicUrl(fileName);
-      setLogoUrl(urlData.publicUrl); toast.success("Logo uploaded!");
-    } catch { toast.error("Upload failed"); }
-    finally { setUploading(false); }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const res = await fetch("/api/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fileData: reader.result, fileName: file.name }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Upload failed");
+          setLogoUrl(data.url);
+          toast.success("Logo uploaded!");
+        } catch (err: any) { toast.error(err.message || "Upload failed"); }
+        finally { setUploading(false); }
+      };
+      reader.onerror = () => { toast.error("Failed to read file"); setUploading(false); };
+      reader.readAsDataURL(file);
+    } catch { toast.error("Upload failed"); setUploading(false); }
   };
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
