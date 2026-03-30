@@ -5,9 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, Ban, Trash2, ShieldCheck, ShieldOff, Unlock, Crown, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDemo } from "@/contexts/DemoContext";
+import { adminFetch } from "@/lib/admin-fetch";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -44,7 +44,7 @@ const UserManagement = () => {
   const [usingDemoData, setUsingDemoData] = useState(false);
 
   const fetchUsers = async () => {
-    if (isDemo || isBuiltInAdmin) {
+    if (isDemo) {
       setUsers(DEMO_USERS);
       setUsingDemoData(true);
       setLoading(false);
@@ -52,37 +52,12 @@ const UserManagement = () => {
     }
     setLoading(true);
     try {
-      const { data: profiles, error: profilesError } = await supabase
-        .from("profiles")
-        .select("id, full_name, created_at")
-        .order("created_at", { ascending: true });
-
-      if (profilesError) throw profilesError;
-
-      const { data: roles } = await supabase
-        .from("user_roles")
-        .select("user_id, role");
-
-      const roleMap: Record<string, string> = {};
-      if (roles) {
-        for (const r of roles) {
-          if (!roleMap[r.user_id] || r.role === "owner" || (r.role === "admin" && roleMap[r.user_id] === "user")) {
-            roleMap[r.user_id] = r.role;
-          }
-        }
-      }
-
-      const mappedUsers: ManagedUser[] = (profiles || []).map((p) => ({
-        id: p.id,
-        email: "",
-        full_name: p.full_name || "No name",
-        created_at: p.created_at,
-        banned: false,
-        role: roleMap[p.id] || "user",
-      }));
-
-      if (mappedUsers.length > 0) {
-        setUsers(mappedUsers);
+      const res = await adminFetch("/api/admin/users");
+      if (!res.ok) throw new Error("Failed to load users");
+      const data = await res.json();
+      const dbUsers = (data.users || []) as ManagedUser[];
+      if (dbUsers.length > 0) {
+        setUsers(dbUsers);
         setUsingDemoData(false);
       } else {
         setUsers(DEMO_USERS);
@@ -103,41 +78,59 @@ const UserManagement = () => {
       return;
     }
 
-    if (usingDemoData || isBuiltInAdmin) {
+    if (usingDemoData) {
       if (action === "promote") {
         setUsers(prev => prev.map(u => u.id === targetId ? { ...u, role: "admin" } : u));
-        toast.success(`${label} successful (preview only)`);
       } else if (action === "demote") {
         setUsers(prev => prev.map(u => u.id === targetId ? { ...u, role: "user" } : u));
-        toast.success(`${label} successful (preview only)`);
       } else if (action === "suspend") {
         setUsers(prev => prev.map(u => u.id === targetId ? { ...u, banned: true } : u));
-        toast.success(`${label} successful (preview only)`);
       } else if (action === "unsuspend") {
         setUsers(prev => prev.map(u => u.id === targetId ? { ...u, banned: false } : u));
-        toast.success(`${label} successful (preview only)`);
       } else if (action === "delete") {
         setUsers(prev => prev.filter(u => u.id !== targetId));
-        toast.success(`${label} successful (preview only)`);
       }
+      toast.success(`${label} successful (preview only)`);
       return;
     }
 
     try {
       if (action === "promote") {
-        const { error } = await supabase.from("user_roles").insert({ user_id: targetId, role: "admin" as any });
-        if (error) throw error;
+        const res = await adminFetch(`/api/admin/users/${targetId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: "admin" }),
+        });
+        if (!res.ok) throw new Error("Failed");
       } else if (action === "demote") {
-        const { error } = await supabase.from("user_roles").delete().eq("user_id", targetId).eq("role", "admin" as any);
-        if (error) throw error;
+        const res = await adminFetch(`/api/admin/users/${targetId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: "user" }),
+        });
+        if (!res.ok) throw new Error("Failed");
+      } else if (action === "suspend") {
+        const res = await adminFetch(`/api/admin/users/${targetId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ banned: true }),
+        });
+        if (!res.ok) throw new Error("Failed");
+      } else if (action === "unsuspend") {
+        const res = await adminFetch(`/api/admin/users/${targetId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ banned: false }),
+        });
+        if (!res.ok) throw new Error("Failed");
       } else if (action === "delete") {
-        await supabase.from("user_roles").delete().eq("user_id", targetId);
-        await supabase.from("profiles").delete().eq("id", targetId);
+        const res = await adminFetch(`/api/admin/users/${targetId}`, { method: "DELETE" });
+        if (!res.ok) throw new Error("Failed");
       }
       toast.success(`${label} successful`);
       fetchUsers();
     } catch {
-      toast.error(`Failed to ${label}`);
+      toast.error(`Failed to ${label.toLowerCase()}`);
     }
   };
 
@@ -161,7 +154,7 @@ const UserManagement = () => {
 
       {usingDemoData && (
         <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-700 dark:text-yellow-400">
-          Showing sample data. {isBuiltInAdmin ? "Sign in with a Supabase admin account to manage real users." : "No registered users found yet."}
+          Showing sample data. No registered users found yet.
         </div>
       )}
 

@@ -154,7 +154,7 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
         prompt = `You are a professional hair styling AI specializing in photorealistic virtual hair transformations. Your task: take the person in the provided photo and change ONLY their hairstyle to EXACTLY match the description below. CRITICAL RULES: 1) Keep the person's face, skin tone, facial features, expression, body, and clothing COMPLETELY IDENTICAL — do NOT alter anything except the hair. 2) Change their hairstyle to EXACTLY match: "${options.hairstyle || "a modern textured crop"}". 3) The new hairstyle must look completely natural and realistic on the person — proper hair texture, volume, shine, and natural hair physics. 4) Match the lighting and shadows of the new hair to the original photo's lighting conditions. 5) Ensure the hairline looks natural and blends seamlessly with the forehead and temples. 6) If a reference hairstyle image is provided, replicate that EXACT hairstyle — same cut, length, texture, color, and styling. 7) Output a single photorealistic image.`;
         break;
       case "object-remover":
-        prompt = `I am providing two images. The FIRST image is the original clean photo. The SECOND image is the same photo but with semi-transparent RED paint over the areas I want removed. Your task: take the FIRST (original) image and erase/remove everything that is painted red in the SECOND image. Fill those areas with natural background that blends seamlessly. Do NOT add any new objects, people, text, or elements. Do NOT change anything that is NOT painted red. Output a single clean image.`;
+        prompt = `You are a professional photo inpainting AI. I am providing two images of the SAME photo. IMAGE 1 (first) is the original, untouched photo. IMAGE 2 (second) is the same photo with semi-transparent RED/pink painted brush strokes over the areas I want removed. Your task: 1) Look at IMAGE 2 to identify which areas have red paint. 2) In IMAGE 1, remove/erase ONLY those painted areas. 3) Fill the removed areas with natural background content that seamlessly blends with the surrounding pixels (use context-aware fill — match textures, colors, lighting, perspective). 4) Do NOT alter any area that is NOT marked with red paint. 5) Do NOT add any new objects, people, text, watermarks, or elements. 6) The result must look like a natural, unedited photograph. Output a single photorealistic image.`;
         break;
       default:
         return res.status(400).json({ error: "Unknown tool specified" });
@@ -372,6 +372,35 @@ async function initDB() {
     `);
     console.log("Database: generations table ready");
 
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS promo_codes (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        code TEXT NOT NULL UNIQUE,
+        type TEXT NOT NULL DEFAULT 'credits',
+        credits_amount INT DEFAULT 0,
+        discount_percent INT DEFAULT 0,
+        max_uses INT,
+        current_uses INT NOT NULL DEFAULT 0,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        expires_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    console.log("Database: promo_codes table ready");
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS managed_users (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        email TEXT,
+        full_name TEXT NOT NULL DEFAULT 'No name',
+        role TEXT NOT NULL DEFAULT 'user',
+        banned BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    console.log("Database: managed_users table ready");
+
     await seedDefaults();
   } catch (e) {
     console.error("Database init error:", e.message);
@@ -563,6 +592,110 @@ app.post("/api/generations", async (req, res) => {
       `INSERT INTO generations (tool_name, output_url, status) VALUES ($1, $2, $3)`,
       [tool_name, output_url || null, status || "completed"]
     );
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/admin/promo-codes", requireAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query("SELECT * FROM promo_codes ORDER BY created_at DESC");
+    res.json({ codes: rows });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/admin/promo-codes", requireAdmin, async (req, res) => {
+  try {
+    const { code, type, credits_amount, discount_percent, max_uses, expires_at } = req.body;
+    if (!code || !code.trim()) return res.status(400).json({ error: "Code is required" });
+    const { rows } = await pool.query(
+      `INSERT INTO promo_codes (code, type, credits_amount, discount_percent, max_uses, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [code.trim().toUpperCase(), type || "credits", credits_amount || 0, discount_percent || 0, max_uses || null, expires_at || null]
+    );
+    res.json({ code: rows[0] });
+  } catch (e) {
+    if (e.message?.includes("duplicate")) return res.status(409).json({ error: "Code already exists" });
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put("/api/admin/promo-codes/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { is_active } = req.body;
+    const { rows } = await pool.query(
+      "UPDATE promo_codes SET is_active=$1, updated_at=NOW() WHERE id=$2 RETURNING *",
+      [is_active, id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: "Not found" });
+    res.json({ code: rows[0] });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete("/api/admin/promo-codes/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    await pool.query("DELETE FROM promo_codes WHERE id=$1", [id]);
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/admin/users", requireAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query("SELECT * FROM managed_users ORDER BY created_at ASC");
+    res.json({ users: rows });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/admin/users", requireAdmin, async (req, res) => {
+  try {
+    const { email, full_name, role } = req.body;
+    const { rows } = await pool.query(
+      "INSERT INTO managed_users (email, full_name, role) VALUES ($1, $2, $3) RETURNING *",
+      [email || null, full_name || "No name", role || "user"]
+    );
+    res.json({ user: rows[0] });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put("/api/admin/users/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { role, banned } = req.body;
+    const fields = [];
+    const values = [];
+    let idx = 1;
+    if (role !== undefined) { fields.push(`role=$${idx++}`); values.push(role); }
+    if (banned !== undefined) { fields.push(`banned=$${idx++}`); values.push(banned); }
+    if (fields.length === 0) return res.status(400).json({ error: "No fields to update" });
+    values.push(id);
+    const { rows } = await pool.query(
+      `UPDATE managed_users SET ${fields.join(", ")} WHERE id=$${idx} RETURNING *`,
+      values
+    );
+    if (rows.length === 0) return res.status(404).json({ error: "Not found" });
+    res.json({ user: rows[0] });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete("/api/admin/users/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    await pool.query("DELETE FROM managed_users WHERE id=$1", [id]);
     res.json({ success: true });
   } catch (e) {
     res.status(500).json({ error: e.message });

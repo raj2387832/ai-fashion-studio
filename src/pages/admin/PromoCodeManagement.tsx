@@ -9,9 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Trash2, Copy, Ticket, AlertTriangle, Clock } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 import { useDemo } from "@/contexts/DemoContext";
+import { adminFetch } from "@/lib/admin-fetch";
 import { motion } from "framer-motion";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -33,7 +32,6 @@ const DEMO_PROMOS: PromoCode[] = [
 ];
 
 const PromoCodeManagement = () => {
-  const { user, isBuiltInAdmin } = useAuth();
   const { isDemo } = useDemo();
   const [codes, setCodes] = useState<PromoCode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,11 +44,17 @@ const PromoCodeManagement = () => {
   const [expiresAt, setExpiresAt] = useState("");
 
   const fetchCodes = async () => {
-    if (isDemo || isBuiltInAdmin) { setCodes(DEMO_PROMOS); setLoading(false); return; }
+    if (isDemo) { setCodes(DEMO_PROMOS); setLoading(false); return; }
     setLoading(true);
-    const { data, error } = await supabase.from("promo_codes").select("*").order("created_at", { ascending: false });
-    if (error) toast.error("Failed to load promo codes");
-    else setCodes((data as any[]) || []);
+    try {
+      const res = await adminFetch("/api/admin/promo-codes");
+      if (!res.ok) throw new Error("Failed to load promo codes");
+      const data = await res.json();
+      setCodes((data.codes || []) as PromoCode[]);
+    } catch {
+      toast.error("Failed to load promo codes");
+      setCodes([]);
+    }
     setLoading(false);
   };
 
@@ -65,51 +69,57 @@ const PromoCodeManagement = () => {
 
   const handleCreate = async () => {
     if (!newCode.trim()) { toast.error("Code is required"); return; }
-    if (isBuiltInAdmin) {
-      const newPromo: PromoCode = {
-        id: `dp-${Date.now()}`, code: newCode.toUpperCase().trim(), type: newType,
-        credits_amount: newType === "credits" ? creditsAmount : null,
-        discount_percent: newType === "discount" ? discountPercent : null,
-        max_uses: maxUses ? parseInt(maxUses) : null, current_uses: 0,
-        is_active: true, expires_at: expiresAt || null, created_at: new Date().toISOString(),
-      };
-      setCodes(prev => [newPromo, ...prev]);
-      toast.success("Promo code created! (preview only)");
-      setDialogOpen(false); setNewCode("");
-      return;
+    try {
+      const res = await adminFetch("/api/admin/promo-codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: newCode.trim(),
+          type: newType,
+          credits_amount: newType === "credits" ? creditsAmount : 0,
+          discount_percent: newType === "discount" ? discountPercent : 0,
+          max_uses: maxUses ? parseInt(maxUses) : null,
+          expires_at: expiresAt || null,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error(data.error?.includes("duplicate") || data.error?.includes("already") ? "Code already exists" : data.error || "Failed to create");
+        return;
+      }
+      toast.success("Promo code created!");
+      setDialogOpen(false);
+      setNewCode("");
+      fetchCodes();
+    } catch {
+      toast.error("Failed to create promo code");
     }
-    const payload: any = {
-      code: newCode.toUpperCase().trim(), type: newType,
-      credits_amount: newType === "credits" ? creditsAmount : 0,
-      discount_percent: newType === "discount" ? discountPercent : 0,
-      max_uses: maxUses ? parseInt(maxUses) : null,
-      expires_at: expiresAt || null, created_by: user?.id,
-    };
-    const { error } = await supabase.from("promo_codes").insert(payload);
-    if (error) toast.error(error.message.includes("duplicate") ? "Code already exists" : "Failed to create");
-    else { toast.success("Promo code created!"); setDialogOpen(false); setNewCode(""); fetchCodes(); }
   };
 
   const toggleActive = async (id: string, currentActive: boolean) => {
-    if (isBuiltInAdmin) {
-      setCodes(prev => prev.map(c => c.id === id ? { ...c, is_active: !currentActive } : c));
-      toast.success(!currentActive ? "Activated (preview only)" : "Deactivated (preview only)");
-      return;
+    try {
+      const res = await adminFetch(`/api/admin/promo-codes/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_active: !currentActive }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast.success(!currentActive ? "Activated" : "Deactivated");
+      fetchCodes();
+    } catch {
+      toast.error("Failed to update");
     }
-    const { error } = await supabase.from("promo_codes").update({ is_active: !currentActive, updated_at: new Date().toISOString() }).eq("id", id);
-    if (error) toast.error("Failed to update");
-    else { toast.success(!currentActive ? "Activated" : "Deactivated"); fetchCodes(); }
   };
 
   const deleteCode = async (id: string) => {
-    if (isBuiltInAdmin) {
-      setCodes(prev => prev.filter(c => c.id !== id));
-      toast.success("Deleted (preview only)");
-      return;
+    try {
+      const res = await adminFetch(`/api/admin/promo-codes/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed");
+      toast.success("Deleted");
+      fetchCodes();
+    } catch {
+      toast.error("Failed to delete");
     }
-    const { error } = await supabase.from("promo_codes").delete().eq("id", id);
-    if (error) toast.error("Failed to delete");
-    else { toast.success("Deleted"); fetchCodes(); }
   };
 
   const copyCode = (code: string) => { navigator.clipboard.writeText(code); toast.success("Copied!"); };
@@ -206,14 +216,16 @@ const PromoCodeManagement = () => {
                         <td className="px-4 py-3 text-muted-foreground">{pc.expires_at ? <span className="text-xs">{new Date(pc.expires_at).toLocaleDateString()}</span> : <span className="text-xs">Never</span>}</td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex justify-end gap-1">
-                            <Switch checked={pc.is_active} onCheckedChange={() => toggleActive(pc.id, pc.is_active)} />
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader><AlertDialogTitle>Delete Promo Code</AlertDialogTitle><AlertDialogDescription>Delete "{pc.code}"?</AlertDialogDescription></AlertDialogHeader>
-                                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCode(pc.id)}>Delete</AlertDialogAction></AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
+                            {!isDemo && <Switch checked={pc.is_active} onCheckedChange={() => toggleActive(pc.id, pc.is_active)} />}
+                            {!isDemo && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader><AlertDialogTitle>Delete Promo Code</AlertDialogTitle><AlertDialogDescription>Delete "{pc.code}"?</AlertDialogDescription></AlertDialogHeader>
+                                  <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCode(pc.id)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
                           </div>
                         </td>
                       </tr>
