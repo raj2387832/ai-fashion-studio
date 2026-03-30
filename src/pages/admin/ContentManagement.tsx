@@ -10,8 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Trash2, Edit, Loader2, Sparkles, Check, X, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { useDemo } from "@/contexts/DemoContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { DEFAULT_CLOTHING_STYLES } from "@/data/default-clothing-styles";
+import { DEFAULT_HAIRSTYLES } from "@/data/default-hairstyles";
 
 interface ClothingStyle {
   id: string; name: string; category: string; image_url: string | null;
@@ -70,20 +72,19 @@ const TOOL_CONFIG: Record<string, {
 };
 
 const DEMO_STYLES: ClothingStyle[] = [
-  { id: "ds1", name: "Classic Bomber Jacket", category: "Casual", image_url: null, prompt: "A classic black bomber jacket with ribbed collar", is_active: true, tool_type: "clothes-changer" },
-  { id: "ds2", name: "Red Silk Dress", category: "Formal", image_url: null, prompt: "An elegant red silk dress with flowing skirt", is_active: true, tool_type: "clothes-changer" },
-  { id: "ds3", name: "Tropical Beach", category: "Outdoor", image_url: null, prompt: "A tropical beach at golden hour with palm trees", is_active: true, tool_type: "background-changer" },
-  { id: "ds4", name: "Luxury Penthouse", category: "Indoor", image_url: null, prompt: "Modern luxury penthouse with city skyline view", is_active: true, tool_type: "background-changer" },
-  { id: "ds5", name: "Vogue Editorial", category: "Editorial", image_url: null, prompt: "High-fashion editorial with dramatic lighting", is_active: true, tool_type: "fashion-photoshoot" },
-  { id: "ds6", name: "Street Style NYC", category: "Street", image_url: null, prompt: "New York street style with urban graffiti backdrop", is_active: true, tool_type: "fashion-photoshoot" },
-  { id: "ds7", name: "Business Casual", category: "Workwear", image_url: null, prompt: "Modern business casual with blazer and chinos", is_active: true, tool_type: "outfit-generator" },
-  { id: "ds8", name: "Festival Look", category: "Party", image_url: null, prompt: "Bohemian festival outfit with accessories", is_active: false, tool_type: "outfit-generator" },
+  ...DEFAULT_CLOTHING_STYLES.map(s => ({ ...s, prompt: s.prompt as string | null, is_active: true, tool_type: "clothes-changer" })),
+  ...DEFAULT_HAIRSTYLES.map(s => ({ ...s, prompt: s.prompt as string | null, is_active: true, tool_type: "hairstyle-changer" })),
 ];
+
+function getAdminToken(): string | null {
+  return localStorage.getItem("admin_session_token");
+}
 
 const getConfig = (toolType: string) => TOOL_CONFIG[toolType] || TOOL_CONFIG["clothes-changer"];
 
 const ContentManagement = () => {
   const { isDemo } = useDemo();
+  const { isBuiltInAdmin } = useAuth();
   const [styles, setStyles] = useState<ClothingStyle[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("All");
@@ -93,7 +94,7 @@ const ContentManagement = () => {
   const [saving, setSaving] = useState(false);
   const [formName, setFormName] = useState("");
   const [formCategory, setFormCategory] = useState("");
-  const [formActive, setFormActive] = useState(false);
+  const [formActive, setFormActive] = useState(true);
   const [formPrompt, setFormPrompt] = useState("");
   const [formToolType, setFormToolType] = useState("clothes-changer");
   const [generating, setGenerating] = useState(false);
@@ -104,9 +105,18 @@ const ContentManagement = () => {
   const fetchStyles = async () => {
     if (isDemo) { setStyles(DEMO_STYLES); setLoading(false); return; }
     setLoading(true);
-    const { data, error } = await supabase.from("clothing_styles").select("*").order("created_at", { ascending: true });
-    if (error) toast.error("Failed to load styles");
-    else setStyles((data as ClothingStyle[]) || []);
+    try {
+      const token = getAdminToken();
+      const response = await fetch("/api/admin/styles", {
+        headers: token ? { "x-admin-token": token } : {},
+      });
+      if (!response.ok) throw new Error("Failed");
+      const data = await response.json();
+      const dbStyles = (data.styles || []) as ClothingStyle[];
+      setStyles(dbStyles.length > 0 ? dbStyles : DEMO_STYLES);
+    } catch {
+      setStyles(DEMO_STYLES);
+    }
     setLoading(false);
   };
 
@@ -116,7 +126,7 @@ const ContentManagement = () => {
     if (!cfg.categories.includes(formCategory)) setFormCategory(cfg.categories[0] || "");
   }, [formToolType]);
 
-  const resetForm = () => { setFormName(""); setFormCategory(getConfig("clothes-changer").categories[0]); setFormActive(false); setFormPrompt(""); setFormToolType("clothes-changer"); setPreviewImage(null); };
+  const resetForm = () => { setFormName(""); setFormCategory(getConfig("clothes-changer").categories[0]); setFormActive(true); setFormPrompt(""); setFormToolType("clothes-changer"); setPreviewImage(null); };
   const openAdd = () => { setEditingStyle(null); resetForm(); setDialogOpen(true); };
   const openEdit = (style: ClothingStyle) => {
     setEditingStyle(style); setFormName(style.name); setFormCategory(style.category);
@@ -143,19 +153,19 @@ const ContentManagement = () => {
     finally { setGenerating(false); }
   };
 
-  const uploadBase64ToStorage = async (base64: string, styleName: string): Promise<string | null> => {
+  const uploadImage = async (base64: string, styleName: string): Promise<string | null> => {
     try {
-      const base64Data = base64.replace(/^data:image\/\w+;base64,/, "");
-      const byteString = atob(base64Data);
-      const ab = new ArrayBuffer(byteString.length);
-      const ia = new Uint8Array(ab);
-      for (let i = 0; i < byteString.length; i++) ia[i] = byteString.charCodeAt(i);
-      const blob = new Blob([ab], { type: "image/png" });
-      const fileName = `${styleName.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}.png`;
-      const { error } = await supabase.storage.from("style-images").upload(fileName, blob, { contentType: "image/png", upsert: true });
-      if (error) throw error;
-      const { data: urlData } = supabase.storage.from("style-images").getPublicUrl(fileName);
-      return urlData.publicUrl;
+      const token = getAdminToken();
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { "x-admin-token": token } : {}) },
+        body: JSON.stringify({
+          fileData: base64,
+          fileName: `${styleName.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}.png`,
+        }),
+      });
+      const data = await response.json();
+      return data.url || null;
     } catch { return null; }
   };
 
@@ -163,32 +173,69 @@ const ContentManagement = () => {
     if (!formName.trim()) { toast.error("Style name is required"); return; }
     if (!previewImage && !editingStyle?.image_url) { toast.error("Generate an image first"); return; }
     setSaving(true);
+    const token = getAdminToken();
     let imageUrl = editingStyle?.image_url || null;
     if (previewImage && previewImage.startsWith("data:")) {
-      const uploaded = await uploadBase64ToStorage(previewImage, formName);
-      if (!uploaded) { toast.error("Failed to upload"); setSaving(false); return; }
+      const uploaded = await uploadImage(previewImage, formName);
+      if (!uploaded) { toast.error("Failed to upload image"); setSaving(false); return; }
       imageUrl = uploaded;
     } else if (previewImage) { imageUrl = previewImage; }
-    const payload = { name: formName.trim(), category: formCategory, is_active: formActive, image_url: imageUrl, prompt: formPrompt.trim() || null, tool_type: formToolType, updated_at: new Date().toISOString() };
-    if (editingStyle) {
-      const { error } = await supabase.from("clothing_styles").update(payload).eq("id", editingStyle.id);
-      if (error) toast.error("Failed to update"); else toast.success("Updated");
-    } else {
-      const { error } = await supabase.from("clothing_styles").insert(payload);
-      if (error) toast.error("Failed to add"); else toast.success("Added");
+
+    const payload = { name: formName.trim(), category: formCategory, is_active: formActive, image_url: imageUrl, prompt: formPrompt.trim() || null, tool_type: formToolType };
+
+    try {
+      const isDefault = editingStyle?.id?.startsWith("default-") || editingStyle?.id?.startsWith("hair-");
+      const url = editingStyle && !isDefault ? `/api/admin/styles/${editingStyle.id}` : "/api/admin/styles";
+      const method = editingStyle && !isDefault ? "PUT" : "POST";
+
+      const response = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json", ...(token ? { "x-admin-token": token } : {}) },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error || "Failed");
+      toast.success(editingStyle && !isDefault ? "Style updated!" : "Style added!");
+    } catch (e: any) {
+      toast.error(e.message || "Failed to save");
     }
     setSaving(false); setDialogOpen(false); fetchStyles();
   };
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete "${name}"?`)) return;
-    const { error } = await supabase.from("clothing_styles").delete().eq("id", id);
-    if (error) toast.error("Failed to delete"); else { toast.success("Deleted"); fetchStyles(); }
+    const isDefault = id.startsWith("default-") || id.startsWith("hair-");
+    if (isDefault) {
+      toast.error("Default styles cannot be deleted. You can hide them instead.");
+      return;
+    }
+    const token = getAdminToken();
+    try {
+      const response = await fetch(`/api/admin/styles/${id}`, {
+        method: "DELETE",
+        headers: token ? { "x-admin-token": token } : {},
+      });
+      if (!response.ok) throw new Error("Failed");
+      toast.success("Deleted!"); fetchStyles();
+    } catch { toast.error("Failed to delete"); }
   };
 
   const toggleActive = async (style: ClothingStyle) => {
-    const { error } = await supabase.from("clothing_styles").update({ is_active: !style.is_active, updated_at: new Date().toISOString() }).eq("id", style.id);
-    if (error) toast.error("Failed to update"); else fetchStyles();
+    const isDefault = style.id.startsWith("default-") || style.id.startsWith("hair-");
+    if (isDefault) {
+      toast.info("Default styles are always active. Add custom styles to manage visibility.");
+      return;
+    }
+    const token = getAdminToken();
+    try {
+      const response = await fetch(`/api/admin/styles/${style.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(token ? { "x-admin-token": token } : {}) },
+        body: JSON.stringify({ ...style, is_active: !style.is_active }),
+      });
+      if (!response.ok) throw new Error("Failed");
+      fetchStyles();
+    } catch { toast.error("Failed to update"); }
   };
 
   const activeCats = toolFilter !== "All" ? getConfig(toolFilter).categories : [...new Set(Object.values(TOOL_CONFIG).flatMap(c => c.categories))];

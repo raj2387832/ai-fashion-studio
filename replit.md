@@ -19,7 +19,7 @@ npm run dev
 This starts both the Express API server (port 5001) and Vite dev server (port 5000). Vite proxies `/api/*` requests to Express.
 
 ## API Server (server.js)
-Handles AI-related and auth endpoints:
+Handles AI-related, auth, and style management endpoints:
 - `POST /api/admin-login` — Built-in admin login (hardcoded credentials, works without DB)
 - `POST /api/admin-logout` — Built-in admin logout
 - `GET /api/admin-session` — Validate built-in admin session token
@@ -28,6 +28,11 @@ Handles AI-related and auth endpoints:
 - `POST /api/generate-style-image` — Style reference image generation
 - `POST /api/save-api-key` — Save Gemini API key from admin panel
 - `GET /api/api-key-status` — Check if API key is configured
+- `GET /api/styles?tool_type=X` — Public endpoint: fetch active styles for a tool (used by ClothesChanger, HairstyleChanger)
+- `GET /api/admin/styles` — Admin endpoint: fetch all styles (requires x-admin-token header)
+- `POST /api/admin/styles` — Admin endpoint: create a new style
+- `PUT /api/admin/styles/:id` — Admin endpoint: update a style
+- `DELETE /api/admin/styles/:id` — Admin endpoint: delete a style
 
 ## AI Provider Priority
 1. **Replit AI Integration** (auto-configured via `AI_INTEGRATIONS_GEMINI_API_KEY` + `AI_INTEGRATIONS_GEMINI_BASE_URL`) — no API key needed, billed to Replit credits
@@ -52,17 +57,18 @@ A hardcoded admin account exists that works regardless of database state:
 - `GEMINI_API_KEY` (optional) — Manual fallback, can also be set via admin panel
 
 ## Clothing Styles
-- Styles are stored in the Supabase `clothing_styles` table (columns: id, name, category, image_url, prompt, is_active, tool_type)
-- 40 built-in default styles are defined in `src/data/default-clothing-styles.ts` as a fallback when the DB is empty
+- Styles are stored in the local PostgreSQL `clothing_styles` table (columns: id, name, category, image_url, prompt, is_active, tool_type, created_at, updated_at)
+- Table auto-created by server.js on startup via `initDB()`
+- 40 built-in default styles in `src/data/default-clothing-styles.ts` as fallback when DB is empty
 - Categories: Casual, Formal, Streetwear, Athletic, Traditional, Anime, Ethnic, Outerwear
 - Anime styles include: AOT Scout/Military, Death Note (Light/L), Naruto, Sasuke, Goku, Tanjiro, Gojo, Luffy, Deku, Loid Forger, Denji
-- Defaults only apply when zero clothes-changer entries exist in the DB; once admin adds any, DB is the sole source of truth
-- The Clothes Changer page has category filter tabs for easy browsing
-- Admin can manage styles via `/admin/content-management`
+- Defaults only apply when zero entries exist in DB; once admin adds any, DB is the sole source of truth
+- ClothesChanger and HairstyleChanger fetch from `/api/styles?tool_type=X` with default fallback
+- Admin manages styles via Content Management page at `/admin/content`
 
 ## Hairstyle Changer
 - Uses the same `clothing_styles` table with `tool_type = "hairstyle-changer"`
-- 39 built-in default hairstyles in `src/data/default-hairstyles.ts` as a fallback when DB is empty
+- 39 built-in default hairstyles in `src/data/default-hairstyles.ts` as fallback when DB is empty
 - Categories: Classic (Buzz Cut, Crew Cut, Pompadour, etc.), Modern (Quiff, Undercut, Fade, etc.), Trendy (Wolf Cut, Pixie, Bob, Braids, etc.), Anime (Eren, Mikasa, Levi, Light, L, Naruto, Goku, Gojo, Todoroki, etc.)
 - AI-generated thumbnail images stored in `public/style-images/hair/`
 - AI prompt emphasizes: preserve face, skin, body, clothing; ONLY change the hair

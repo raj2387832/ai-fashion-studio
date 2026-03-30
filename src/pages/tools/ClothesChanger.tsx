@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
 import { aiGenerate } from "@/lib/ai-generate";
-import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_CLOTHING_STYLES } from "@/data/default-clothing-styles";
 
 interface ClothingStyle {
@@ -42,14 +41,9 @@ const ClothesChanger = () => {
   useEffect(() => {
     const fetchStyles = async () => {
       try {
-        const { data, error } = await supabase
-          .from("clothing_styles")
-          .select("id, name, category, image_url, prompt")
-          .eq("is_active", true)
-          .filter("tool_type", "eq", "clothes-changer")
-          .order("created_at", { ascending: true });
-
-        const dbStyles = (!error && data && data.length > 0) ? (data as ClothingStyle[]) : [];
+        const response = await fetch("/api/styles?tool_type=clothes-changer");
+        const data = await response.json();
+        const dbStyles = (data.styles || []) as ClothingStyle[];
         setStyles(dbStyles.length > 0 ? dbStyles : DEFAULT_CLOTHING_STYLES);
       } catch {
         setStyles(DEFAULT_CLOTHING_STYLES);

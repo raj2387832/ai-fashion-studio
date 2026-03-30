@@ -5,6 +5,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
 import { GoogleGenAI, Modality } from "@google/genai";
+import pg from "pg";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -313,23 +314,131 @@ app.get("/api/health", (req, res) => {
 });
 
 app.post("/api/upload", (req, res) => {
+  const token = req.headers["x-admin-token"];
+  if (!token || !adminTokens.has(token)) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
   try {
-    const { fileData, fileName, contentType } = req.body;
+    const { fileData, fileName } = req.body;
     if (!fileData || !fileName) return res.status(400).json({ error: "Missing fileData or fileName" });
+
+    const allowedExts = ["png", "jpg", "jpeg", "webp", "gif"];
+    const ext = (fileName.split(".").pop() || "png").toLowerCase();
+    if (!allowedExts.includes(ext)) return res.status(400).json({ error: "Invalid file type" });
 
     const uploadsDir = path.join(__dirname, "public", "uploads");
     if (!existsSync(uploadsDir)) mkdirSync(uploadsDir, { recursive: true });
 
-    const ext = fileName.split(".").pop() || "png";
     const safeName = `upload-${Date.now()}.${ext}`;
     const base64Data = fileData.replace(/^data:[^;]+;base64,/, "");
-    writeFileSync(path.join(uploadsDir, safeName), Buffer.from(base64Data, "base64"));
+    const buffer = Buffer.from(base64Data, "base64");
+    if (buffer.length > 10 * 1024 * 1024) return res.status(400).json({ error: "File too large (max 10MB)" });
+    writeFileSync(path.join(uploadsDir, safeName), buffer);
 
     res.json({ url: `/uploads/${safeName}` });
   } catch (e) {
     res.status(500).json({ error: e.message || "Upload failed" });
   }
 });
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+
+async function initDB() {
+  try {
+    await pool.query(`CREATE EXTENSION IF NOT EXISTS pgcrypto`);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS clothing_styles (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'Casual',
+        image_url TEXT,
+        prompt TEXT,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        tool_type TEXT NOT NULL DEFAULT 'clothes-changer',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    console.log("Database: clothing_styles table ready");
+  } catch (e) {
+    console.error("Database init error:", e.message);
+  }
+}
+
+function requireAdmin(req, res, next) {
+  const token = req.headers["x-admin-token"];
+  if (token && adminTokens.has(token)) return next();
+  return res.status(401).json({ error: "Unauthorized" });
+}
+
+app.get("/api/admin/styles", requireAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query("SELECT * FROM clothing_styles ORDER BY created_at ASC");
+    res.json({ styles: rows });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/styles", async (req, res) => {
+  try {
+    const toolType = req.query.tool_type;
+    let query = "SELECT id, name, category, image_url, prompt FROM clothing_styles WHERE is_active = true";
+    const params = [];
+    if (toolType) {
+      params.push(toolType);
+      query += ` AND tool_type = $${params.length}`;
+    }
+    query += " ORDER BY created_at ASC";
+    const { rows } = await pool.query(query, params);
+    res.json({ styles: rows });
+  } catch (e) {
+    res.json({ styles: [] });
+  }
+});
+
+app.post("/api/admin/styles", requireAdmin, async (req, res) => {
+  try {
+    const { name, category, image_url, prompt, is_active, tool_type } = req.body;
+    if (!name || !name.trim()) return res.status(400).json({ error: "Name is required" });
+    const { rows } = await pool.query(
+      `INSERT INTO clothing_styles (name, category, image_url, prompt, is_active, tool_type)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [name.trim(), category || "Casual", image_url || null, prompt || null, is_active ?? true, tool_type || "clothes-changer"]
+    );
+    res.json({ style: rows[0] });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put("/api/admin/styles/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, category, image_url, prompt, is_active, tool_type } = req.body;
+    const { rows } = await pool.query(
+      `UPDATE clothing_styles SET name=$1, category=$2, image_url=$3, prompt=$4, is_active=$5, tool_type=$6, updated_at=NOW()
+       WHERE id=$7 RETURNING *`,
+      [name, category, image_url || null, prompt || null, is_active ?? true, tool_type || "clothes-changer", id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: "Not found" });
+    res.json({ style: rows[0] });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete("/api/admin/styles/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    await pool.query("DELETE FROM clothing_styles WHERE id=$1", [id]);
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.use("/uploads", express.static(path.join(__dirname, "public", "uploads")));
 
 const distPath = path.join(__dirname, "dist");
 const isProduction = existsSync(distPath);
@@ -342,15 +451,18 @@ if (isProduction) {
 }
 
 const PORT = isProduction ? (process.env.PORT || 5000) : (process.env.API_PORT || 5001);
-app.listen(PORT, "0.0.0.0", () => {
-  const hasReplit = !!(process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL);
-  const key = getApiKey();
-  console.log(`Server running on port ${PORT}${isProduction ? " (production)" : " (API only)"}`);
-  if (hasReplit) {
-    console.log("AI Provider: Replit AI Integration (no API key needed)");
-  } else if (key) {
-    console.log("AI Provider: Manual API key");
-  } else {
-    console.log("AI Provider: NOT configured — add via Admin -> AI Settings");
-  }
+
+initDB().then(() => {
+  app.listen(PORT, "0.0.0.0", () => {
+    const hasReplit = !!(process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL);
+    const key = getApiKey();
+    console.log(`Server running on port ${PORT}${isProduction ? " (production)" : " (API only)"}`);
+    if (hasReplit) {
+      console.log("AI Provider: Replit AI Integration (no API key needed)");
+    } else if (key) {
+      console.log("AI Provider: Manual API key");
+    } else {
+      console.log("AI Provider: NOT configured — add via Admin -> AI Settings");
+    }
+  });
 });
