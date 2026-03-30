@@ -203,11 +203,13 @@ const ContentManagement = () => {
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error || "Failed");
       toast.success(editingStyle ? "Style updated!" : "Style added!");
+      setSaving(false); setDialogOpen(false); fetchStyles();
+      return;
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to save";
       toast.error(message);
     }
-    setSaving(false); setDialogOpen(false); fetchStyles();
+    setSaving(false);
   };
 
   const handleDelete = async (id: string, name: string) => {
