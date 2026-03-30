@@ -222,12 +222,43 @@ PM2 keeps your app running even after you close the terminal or if the server re
 ```bash
 sudo npm install -g pm2
 cd /var/www/aifashion
-pm2 start server.js --name "aifashion" --env-file .env
+pm2 start server.js --name "aifashion"
 pm2 save
 pm2 startup
 ```
 
-The last command prints a command — **copy and run it** to make PM2 start on server boot.
+**Note about environment variables**: PM2 needs your env vars loaded before starting. The easiest way is to create a PM2 ecosystem file:
+
+```bash
+nano /var/www/aifashion/ecosystem.config.cjs
+```
+
+Paste:
+
+```js
+module.exports = {
+  apps: [{
+    name: "aifashion",
+    script: "server.js",
+    cwd: "/var/www/aifashion",
+    env: {
+      DATABASE_URL: "postgresql://fashionapp:choose_a_strong_password_here@localhost:5432/aifashion",
+      PORT: "5000",
+      GEMINI_API_KEY: "your_gemini_api_key_here"
+    }
+  }]
+};
+```
+
+Then start with:
+
+```bash
+pm2 delete aifashion   # Remove the previous instance
+pm2 start ecosystem.config.cjs
+pm2 save
+```
+
+The `pm2 startup` command prints a command — **copy and run it** to make PM2 start on server boot.
 
 Verify it's running:
 
@@ -338,7 +369,7 @@ Open your browser and go to `https://yourdomain.com`. You should see AI Fashion 
 - The website UI will load and look correct
 - Navigation between pages will work
 - But: no AI generation, no style loading from database, no admin dashboard functionality
-- To make these work, you need the API running somewhere and must set the `VITE_API_URL` environment variable at build time
+- To make these work, you need the API running somewhere else **and** modify the frontend code to point API calls to that external URL (the app currently uses relative `/api/` paths that expect the API on the same domain)
 
 ### Step 1: Create a Spaceship Account and Buy a Domain
 
@@ -353,17 +384,16 @@ Follow Steps 1–2 from Option A above.
 
 ### Step 3: Build the Static Frontend
 
-On your local computer, if you have a separate API server, set the API URL before building:
+On your local computer, build the frontend:
 
 ```bash
-# Only if your API is hosted elsewhere:
-export VITE_API_URL=https://your-api-server.com
-
-# Build the frontend
+npm install
 npm run build
 ```
 
-This creates a `dist/` folder containing all the static files.
+This creates a `dist/` folder containing all the static files (HTML, CSS, JavaScript, images).
+
+**Note**: The static frontend will show the UI but API calls (AI generation, style loading, admin features) will fail unless the backend is hosted on the same domain. For a fully working static-only deployment, you would need to modify `src/lib/ai-generate.ts` and other API call locations to point to your external API server's URL.
 
 ### Step 4: Configure SPA Routing
 
@@ -531,9 +561,17 @@ Save: `Ctrl+X`, `Y`, `Enter`.
 ```bash
 sudo npm install -g pm2
 cd /var/www/aifashion
-pm2 start server.js --name "aifashion" --env-file .env
+pm2 start server.js --name "aifashion"
 pm2 save
 pm2 startup
+```
+
+**Note**: PM2 needs your env vars loaded. Create an ecosystem file (see Option A, Step 10 above for the full template), or export them in your shell before starting:
+
+```bash
+export $(cat .env | xargs)
+pm2 start server.js --name "aifashion"
+pm2 save
 ```
 
 Run the command that `pm2 startup` outputs. Then verify:
@@ -632,7 +670,7 @@ Visit `https://yourdomain.com` to see your app running.
 - The website UI will load and look correct
 - Navigation between pages will work
 - But: no AI generation, no style loading from database, no admin dashboard functionality
-- To make these work, you need the API running somewhere and must set the `VITE_API_URL` environment variable at build time
+- To make these work, you need the API running somewhere else **and** modify the frontend code to point API calls to that external URL (the app currently uses relative `/api/` paths that expect the API on the same domain)
 
 ### Step 1: Create a Namecheap Account and Buy a Domain
 
@@ -650,14 +688,13 @@ Follow Steps 1–2 from Option C above.
 On your local computer:
 
 ```bash
-# Only if your API is hosted elsewhere:
-export VITE_API_URL=https://your-api-server.com
-
-# Build the frontend
+npm install
 npm run build
 ```
 
-This creates a `dist/` folder.
+This creates a `dist/` folder containing all the static files.
+
+**Note**: The static frontend will show the UI but API calls (AI generation, style loading, admin features) will fail unless the backend is hosted on the same domain. For a fully working static-only deployment, you would need to modify `src/lib/ai-generate.ts` and other API call locations to point to your external API server's URL.
 
 ### Step 4: Configure SPA Routing
 
@@ -889,7 +926,7 @@ chmod 755 /var/www/aifashion/public/uploads
 
 | What | Command |
 |---|---|
-| Start the app | `pm2 start server.js --name "aifashion" --env-file .env` |
+| Start the app | `pm2 start ecosystem.config.cjs` |
 | Stop the app | `pm2 stop aifashion` |
 | Restart the app | `pm2 restart aifashion` |
 | View logs | `pm2 logs aifashion` |
