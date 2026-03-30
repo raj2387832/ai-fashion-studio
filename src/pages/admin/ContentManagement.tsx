@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Plus, Trash2, Edit, Loader2, Sparkles, Check, X, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useDemo } from "@/contexts/DemoContext";
+import { adminFetch } from "@/lib/admin-fetch";
 
 interface ClothingStyle {
   id: string; name: string; category: string; image_url: string | null;
@@ -75,9 +76,6 @@ const DEMO_STYLES: ClothingStyle[] = [
   { id: "ds4", name: "Luxury Penthouse", category: "Indoor", image_url: null, prompt: "Modern luxury penthouse with city skyline view", is_active: true, tool_type: "background-changer" },
 ];
 
-function getAdminToken(): string | null {
-  return localStorage.getItem("admin_session_token");
-}
 
 const getConfig = (toolType: string) => TOOL_CONFIG[toolType] || TOOL_CONFIG["clothes-changer"];
 
@@ -106,11 +104,7 @@ const ContentManagement = () => {
     setLoading(true);
     setError(null);
     try {
-      const token = getAdminToken();
-      if (!token) throw new Error("Not authenticated");
-      const response = await fetch("/api/admin/styles", {
-        headers: { "x-admin-token": token },
-      });
+      const response = await adminFetch("/api/admin/styles");
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.error || `Server error (${response.status})`);
@@ -163,10 +157,9 @@ const ContentManagement = () => {
 
   const uploadImage = async (base64: string, styleName: string): Promise<string | null> => {
     try {
-      const token = getAdminToken();
-      const response = await fetch("/api/upload", {
+      const response = await adminFetch("/api/upload", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { "x-admin-token": token } : {}) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fileData: base64,
           fileName: `${styleName.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}.png`,
@@ -181,7 +174,6 @@ const ContentManagement = () => {
     if (!formName.trim()) { toast.error("Style name is required"); return; }
     if (!previewImage && !editingStyle?.image_url) { toast.error("Generate an image first"); return; }
     setSaving(true);
-    const token = getAdminToken();
     let imageUrl = editingStyle?.image_url || null;
     if (previewImage && previewImage.startsWith("data:")) {
       const uploaded = await uploadImage(previewImage, formName);
@@ -195,9 +187,9 @@ const ContentManagement = () => {
       const url = editingStyle ? `/api/admin/styles/${editingStyle.id}` : "/api/admin/styles";
       const method = editingStyle ? "PUT" : "POST";
 
-      const response = await fetch(url, {
+      const response = await adminFetch(url, {
         method,
-        headers: { "Content-Type": "application/json", ...(token ? { "x-admin-token": token } : {}) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await response.json();
@@ -214,11 +206,9 @@ const ContentManagement = () => {
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete "${name}"?`)) return;
-    const token = getAdminToken();
     try {
-      const response = await fetch(`/api/admin/styles/${id}`, {
+      const response = await adminFetch(`/api/admin/styles/${id}`, {
         method: "DELETE",
-        headers: token ? { "x-admin-token": token } : {},
       });
       if (!response.ok) throw new Error("Failed");
       toast.success("Deleted!"); fetchStyles();
@@ -226,11 +216,10 @@ const ContentManagement = () => {
   };
 
   const toggleActive = async (style: ClothingStyle) => {
-    const token = getAdminToken();
     try {
-      const response = await fetch(`/api/admin/styles/${style.id}`, {
+      const response = await adminFetch(`/api/admin/styles/${style.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", ...(token ? { "x-admin-token": token } : {}) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...style, is_active: !style.is_active }),
       });
       if (!response.ok) throw new Error("Failed");

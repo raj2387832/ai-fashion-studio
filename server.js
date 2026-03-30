@@ -569,6 +569,56 @@ app.post("/api/generations", async (req, res) => {
   }
 });
 
+app.get("/api/admin/analytics", requireAdmin, async (req, res) => {
+  try {
+    const [totalResult, toolResult, dailyResult, recentResult] = await Promise.all([
+      pool.query("SELECT COUNT(*) as cnt FROM generations"),
+      pool.query("SELECT tool_name, COUNT(*)::int as count FROM generations GROUP BY tool_name ORDER BY count DESC"),
+      pool.query(`
+        SELECT d::date as date, COALESCE(g.cnt, 0)::int as count
+        FROM generate_series(CURRENT_DATE - INTERVAL '13 days', CURRENT_DATE, '1 day') d
+        LEFT JOIN (
+          SELECT created_at::date as day, COUNT(*)::int as cnt
+          FROM generations
+          WHERE created_at >= CURRENT_DATE - INTERVAL '13 days'
+          GROUP BY created_at::date
+        ) g ON d::date = g.day
+        ORDER BY d
+      `),
+      pool.query("SELECT id, tool_name, status, created_at FROM generations ORDER BY created_at DESC LIMIT 50"),
+    ]);
+    res.json({
+      totalGenerations: parseInt(totalResult.rows[0].cnt) || 0,
+      toolStats: toolResult.rows,
+      dailyCounts: dailyResult.rows.map(r => ({ date: r.date, count: r.count })),
+      recentGens: recentResult.rows,
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete("/api/admin/generations/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    await pool.query("DELETE FROM generations WHERE id=$1", [id]);
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/admin/generations/bulk-delete", requireAdmin, async (req, res) => {
+  try {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: "ids array is required" });
+    await pool.query("DELETE FROM generations WHERE id = ANY($1::text[])", [ids]);
+    res.json({ success: true, deleted: ids.length });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.get("/api/admin/stats", requireAdmin, async (req, res) => {
   try {
     const [genResult, todayResult, recentResult] = await Promise.all([

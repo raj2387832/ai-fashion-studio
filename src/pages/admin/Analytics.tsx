@@ -3,10 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, Zap, TrendingUp, Trash2, BarChart3 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useDemo } from "@/contexts/DemoContext";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
+import { adminFetch } from "@/lib/admin-fetch";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -14,7 +14,7 @@ import {
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 
 interface ToolStat { tool_name: string; count: number; }
-interface RecentGen { id: string; tool_name: string; status: string; created_at: string; user_id: string; }
+interface RecentGen { id: string; tool_name: string; status: string; created_at: string; }
 interface DailyCount { date: string; count: number; }
 
 const COLORS = [
@@ -41,23 +41,21 @@ function generateDemoData() {
     { tool_name: "object-remover", count: 138 },
   ];
   const recentGens: RecentGen[] = [
-    { id: "d1", tool_name: "clothes-changer", status: "completed", created_at: new Date(Date.now() - 60000).toISOString(), user_id: "u1" },
-    { id: "d2", tool_name: "background-changer", status: "completed", created_at: new Date(Date.now() - 180000).toISOString(), user_id: "u2" },
-    { id: "d3", tool_name: "outfit-generator", status: "completed", created_at: new Date(Date.now() - 300000).toISOString(), user_id: "u3" },
-    { id: "d4", tool_name: "fashion-photoshoot", status: "failed", created_at: new Date(Date.now() - 420000).toISOString(), user_id: "u4" },
-    { id: "d5", tool_name: "image-generator", status: "completed", created_at: new Date(Date.now() - 600000).toISOString(), user_id: "u5" },
-    { id: "d6", tool_name: "clothes-changer", status: "completed", created_at: new Date(Date.now() - 900000).toISOString(), user_id: "u6" },
-    { id: "d7", tool_name: "object-remover", status: "completed", created_at: new Date(Date.now() - 1200000).toISOString(), user_id: "u7" },
-    { id: "d8", tool_name: "background-changer", status: "completed", created_at: new Date(Date.now() - 1500000).toISOString(), user_id: "u8" },
+    { id: "d1", tool_name: "clothes-changer", status: "completed", created_at: new Date(Date.now() - 60000).toISOString() },
+    { id: "d2", tool_name: "background-changer", status: "completed", created_at: new Date(Date.now() - 180000).toISOString() },
+    { id: "d3", tool_name: "outfit-generator", status: "completed", created_at: new Date(Date.now() - 300000).toISOString() },
+    { id: "d4", tool_name: "fashion-photoshoot", status: "failed", created_at: new Date(Date.now() - 420000).toISOString() },
+    { id: "d5", tool_name: "image-generator", status: "completed", created_at: new Date(Date.now() - 600000).toISOString() },
+    { id: "d6", tool_name: "clothes-changer", status: "completed", created_at: new Date(Date.now() - 900000).toISOString() },
+    { id: "d7", tool_name: "object-remover", status: "completed", created_at: new Date(Date.now() - 1200000).toISOString() },
+    { id: "d8", tool_name: "background-changer", status: "completed", created_at: new Date(Date.now() - 1500000).toISOString() },
   ];
-  return { dailyCounts, toolStats, recentGens, totalUsers: 247, totalGenerations: 3842, activeSubs: 89 };
+  return { dailyCounts, toolStats, recentGens, totalGenerations: 3842 };
 }
 
 const Analytics = () => {
   const { isDemo } = useDemo();
-  const [totalUsers, setTotalUsers] = useState(0);
   const [totalGenerations, setTotalGenerations] = useState(0);
-  const [activeSubs, setActiveSubs] = useState(0);
   const [toolStats, setToolStats] = useState<ToolStat[]>([]);
   const [recentGens, setRecentGens] = useState<RecentGen[]>([]);
   const [dailyCounts, setDailyCounts] = useState<DailyCount[]>([]);
@@ -66,9 +64,7 @@ const Analytics = () => {
   const fetchData = async () => {
     if (isDemo) {
       const demo = generateDemoData();
-      setTotalUsers(demo.totalUsers);
       setTotalGenerations(demo.totalGenerations);
-      setActiveSubs(demo.activeSubs);
       setToolStats(demo.toolStats);
       setRecentGens(demo.recentGens);
       setDailyCounts(demo.dailyCounts);
@@ -76,26 +72,24 @@ const Analytics = () => {
       return;
     }
     setLoading(true);
-    const [uc, gc, sc, gens, recent] = await Promise.all([
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
-      supabase.from("generations").select("id", { count: "exact", head: true }),
-      supabase.from("user_subscriptions").select("id", { count: "exact", head: true }).eq("status", "active"),
-      supabase.from("generations").select("tool_name, created_at"),
-      supabase.from("generations").select("*").order("created_at", { ascending: false }).limit(50),
-    ]);
-    setTotalUsers(uc.count || 0);
-    setTotalGenerations(gc.count || 0);
-    setActiveSubs(sc.count || 0);
-    setRecentGens((recent.data as RecentGen[]) || []);
-    if (gens.data) {
-      const counts: Record<string, number> = {};
-      gens.data.forEach((g: any) => { counts[g.tool_name] = (counts[g.tool_name] || 0) + 1; });
-      setToolStats(Object.entries(counts).map(([tool_name, count]) => ({ tool_name, count })).sort((a, b) => b.count - a.count));
-      const daily: Record<string, number> = {};
-      const now = new Date();
-      for (let i = 13; i >= 0; i--) { const d = new Date(now); d.setDate(d.getDate() - i); daily[d.toISOString().split("T")[0]] = 0; }
-      gens.data.forEach((g: any) => { const day = g.created_at?.split("T")[0]; if (day && daily[day] !== undefined) daily[day]++; });
-      setDailyCounts(Object.entries(daily).map(([date, count]) => ({ date: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }), count })));
+    try {
+      const res = await adminFetch("/api/admin/analytics");
+      if (!res.ok) throw new Error("Failed to fetch analytics");
+      const data = await res.json();
+      setTotalGenerations(data.totalGenerations ?? 0);
+      setToolStats(data.toolStats ?? []);
+      setRecentGens(data.recentGens ?? []);
+      setDailyCounts(
+        (data.dailyCounts ?? []).map((d: { date: string; count: number }) => ({
+          date: new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          count: d.count,
+        }))
+      );
+    } catch {
+      setTotalGenerations(0);
+      setToolStats([]);
+      setRecentGens([]);
+      setDailyCounts([]);
     }
     setLoading(false);
   };
@@ -103,16 +97,31 @@ const Analytics = () => {
   useEffect(() => { fetchData(); }, [isDemo]);
 
   const handleDelete = async (id: string) => {
-    const { error } = await supabase.from("generations").delete().eq("id", id);
-    if (!error) { setRecentGens((prev) => prev.filter((g) => g.id !== id)); setTotalGenerations((prev) => prev - 1); toast.success("Generation deleted"); }
-    else toast.error("Failed to delete");
+    try {
+      const res = await adminFetch(`/api/admin/generations/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed");
+      setRecentGens((prev) => prev.filter((g) => g.id !== id));
+      setTotalGenerations((prev) => prev - 1);
+      toast.success("Generation deleted");
+    } catch {
+      toast.error("Failed to delete");
+    }
   };
 
   const handleBulkDelete = async () => {
     const ids = recentGens.map(g => g.id);
-    const { error } = await supabase.from("generations").delete().in("id", ids);
-    if (!error) { toast.success(`Deleted ${ids.length} generations`); fetchData(); }
-    else toast.error("Failed to delete");
+    try {
+      const res = await adminFetch("/api/admin/generations/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast.success(`Deleted ${ids.length} generations`);
+      fetchData();
+    } catch {
+      toast.error("Failed to delete");
+    }
   };
 
   const pieData = toolStats.map(t => ({ name: t.tool_name.replace(/-/g, " ").replace(/\b\w/g, l => l.toUpperCase()), value: t.count }));
@@ -133,9 +142,9 @@ const Analytics = () => {
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { label: "Total Users", value: totalUsers, icon: Users, color: "text-primary", bg: "bg-primary/10" },
           { label: "Total Generations", value: totalGenerations, icon: Zap, color: "text-fashion-gold", bg: "bg-fashion-gold/15" },
-          { label: "Active Subscriptions", value: activeSubs, icon: TrendingUp, color: "text-accent", bg: "bg-accent/10" },
+          { label: "Tools Available", value: toolStats.length || 6, icon: TrendingUp, color: "text-accent", bg: "bg-accent/10" },
+          { label: "Top Tool", value: toolStats[0]?.tool_name?.replace(/-/g, " ") || "—", icon: Users, color: "text-primary", bg: "bg-primary/10", isText: true },
         ].map((s, i) => (
           <motion.div key={s.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
             <Card className="border-border">
@@ -145,7 +154,11 @@ const Analytics = () => {
                 </div>
                 <div>
                   <p className="text-xs font-display uppercase tracking-wider text-muted-foreground">{s.label}</p>
-                  <p className="text-2xl font-bold text-foreground font-serif">{s.value.toLocaleString()}</p>
+                  {"isText" in s ? (
+                    <p className="text-lg font-bold text-foreground font-serif capitalize">{s.value}</p>
+                  ) : (
+                    <p className="text-2xl font-bold text-foreground font-serif">{(s.value as number).toLocaleString()}</p>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -190,7 +203,7 @@ const Analytics = () => {
         <CardContent>
           <div className="space-y-3">
             {toolStats.map((tool) => {
-              const maxCount = toolStats[0].count || 1;
+              const maxCount = toolStats[0]?.count || 1;
               return (
                 <div key={tool.tool_name} className="space-y-1">
                   <div className="flex justify-between text-sm">

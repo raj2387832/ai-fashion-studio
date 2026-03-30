@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useDemo } from "@/contexts/DemoContext";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { adminFetch } from "@/lib/admin-fetch";
 
 interface RecentGen {
   id: string;
@@ -56,10 +57,7 @@ const AdminDashboard = () => {
     const fetchAll = async () => {
       setLoading(true);
       try {
-        const token = localStorage.getItem("admin_session_token") || "";
-        const res = await fetch("/api/admin/stats", {
-          headers: { "x-admin-token": token },
-        });
+        const res = await adminFetch("/api/admin/stats");
         if (!res.ok) throw new Error("Failed to fetch stats");
         const data = await res.json();
         setUserCount(data.userCount ?? 0);

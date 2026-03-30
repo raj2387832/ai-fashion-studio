@@ -30,10 +30,8 @@ const ObjectRemover = () => {
       const maskCanvas = maskCanvasRef.current;
       if (!canvas || !maskCanvas) return;
 
-      // Fit canvas to container width while maintaining aspect ratio
-      const container = containerRef.current;
-      const maxW = container ? container.clientWidth : 600;
-      const scale = Math.min(maxW / img.width, 1);
+      const maxDim = 2048;
+      const scale = Math.min(maxDim / Math.max(img.width, img.height), 1);
       const w = Math.round(img.width * scale);
       const h = Math.round(img.height * scale);
 
@@ -68,25 +66,33 @@ const ObjectRemover = () => {
     return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
   };
 
+  const getScaledBrushSize = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return brushSize;
+    const rect = canvas.getBoundingClientRect();
+    const scale = canvas.width / rect.width;
+    return brushSize * scale;
+  };
+
   const drawBrush = (x: number, y: number) => {
     const canvas = canvasRef.current;
     const maskCanvas = maskCanvasRef.current;
     if (!canvas || !maskCanvas) return;
 
-    // Draw red overlay on visible canvas
+    const scaledBrush = getScaledBrushSize();
+
     const ctx = canvas.getContext("2d")!;
     ctx.globalAlpha = 0.4;
     ctx.fillStyle = "#ff0000";
     ctx.beginPath();
-    ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+    ctx.arc(x, y, scaledBrush / 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Draw white on mask canvas
     const maskCtx = maskCanvas.getContext("2d")!;
     maskCtx.fillStyle = "#ffffff";
     maskCtx.beginPath();
-    maskCtx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+    maskCtx.arc(x, y, scaledBrush / 2, 0, Math.PI * 2);
     maskCtx.fill();
 
     setHasDrawn(true);

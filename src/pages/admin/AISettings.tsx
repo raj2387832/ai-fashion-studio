@@ -8,6 +8,7 @@ import { Sparkles, CheckCircle2, Info, Zap, Shield, AlertCircle, Eye, EyeOff, Lo
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useDemoGuard } from "@/hooks/use-demo-guard";
+import { adminFetch } from "@/lib/admin-fetch";
 
 const toolProviders = [
   { tool: "Clothes Changer", model: "Gemini 2.5 Flash Image", status: "Active" },
@@ -58,10 +59,9 @@ const AISettings = () => {
     if (guardDemo("Saving API key")) return;
     setSaving(true);
     try {
-      const token = localStorage.getItem("admin_session_token") || "";
-      const response = await fetch("/api/save-api-key", {
+      const response = await adminFetch("/api/save-api-key", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-token": token },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: apiKey.trim() }),
       });
       const data = await response.json();

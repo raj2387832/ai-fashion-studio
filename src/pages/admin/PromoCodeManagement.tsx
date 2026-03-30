@@ -33,7 +33,7 @@ const DEMO_PROMOS: PromoCode[] = [
 ];
 
 const PromoCodeManagement = () => {
-  const { user } = useAuth();
+  const { user, isBuiltInAdmin } = useAuth();
   const { isDemo } = useDemo();
   const [codes, setCodes] = useState<PromoCode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,7 +46,7 @@ const PromoCodeManagement = () => {
   const [expiresAt, setExpiresAt] = useState("");
 
   const fetchCodes = async () => {
-    if (isDemo) { setCodes(DEMO_PROMOS); setLoading(false); return; }
+    if (isDemo || isBuiltInAdmin) { setCodes(DEMO_PROMOS); setLoading(false); return; }
     setLoading(true);
     const { data, error } = await supabase.from("promo_codes").select("*").order("created_at", { ascending: false });
     if (error) toast.error("Failed to load promo codes");
@@ -65,6 +65,19 @@ const PromoCodeManagement = () => {
 
   const handleCreate = async () => {
     if (!newCode.trim()) { toast.error("Code is required"); return; }
+    if (isBuiltInAdmin) {
+      const newPromo: PromoCode = {
+        id: `dp-${Date.now()}`, code: newCode.toUpperCase().trim(), type: newType,
+        credits_amount: newType === "credits" ? creditsAmount : null,
+        discount_percent: newType === "discount" ? discountPercent : null,
+        max_uses: maxUses ? parseInt(maxUses) : null, current_uses: 0,
+        is_active: true, expires_at: expiresAt || null, created_at: new Date().toISOString(),
+      };
+      setCodes(prev => [newPromo, ...prev]);
+      toast.success("Promo code created! (preview only)");
+      setDialogOpen(false); setNewCode("");
+      return;
+    }
     const payload: any = {
       code: newCode.toUpperCase().trim(), type: newType,
       credits_amount: newType === "credits" ? creditsAmount : 0,
@@ -78,12 +91,22 @@ const PromoCodeManagement = () => {
   };
 
   const toggleActive = async (id: string, currentActive: boolean) => {
+    if (isBuiltInAdmin) {
+      setCodes(prev => prev.map(c => c.id === id ? { ...c, is_active: !currentActive } : c));
+      toast.success(!currentActive ? "Activated (preview only)" : "Deactivated (preview only)");
+      return;
+    }
     const { error } = await supabase.from("promo_codes").update({ is_active: !currentActive, updated_at: new Date().toISOString() }).eq("id", id);
     if (error) toast.error("Failed to update");
     else { toast.success(!currentActive ? "Activated" : "Deactivated"); fetchCodes(); }
   };
 
   const deleteCode = async (id: string) => {
+    if (isBuiltInAdmin) {
+      setCodes(prev => prev.filter(c => c.id !== id));
+      toast.success("Deleted (preview only)");
+      return;
+    }
     const { error } = await supabase.from("promo_codes").delete().eq("id", id);
     if (error) toast.error("Failed to delete");
     else { toast.success("Deleted"); fetchCodes(); }
