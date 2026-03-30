@@ -170,9 +170,14 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
         if (match) geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
       }
       if (options.overlayBase64) {
-        geminiParts.push({ text: "Above is the original. Below is the same image with RED paint marking areas to remove:" });
+        geminiParts.push({ text: "IMAGE 2: The same photo with RED/pink brush strokes painted over the areas to remove:" });
         const match = options.overlayBase64.match(/^data:([^;]+);base64,(.+)$/);
         if (match) geminiParts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+      }
+      if (options.maskBase64) {
+        geminiParts.push({ text: "MASK IMAGE: Black background with WHITE areas marking exactly what to remove (white = remove, black = keep):" });
+        const maskMatch = options.maskBase64.match(/^data:([^;]+);base64,(.+)$/);
+        if (maskMatch) geminiParts.push({ inlineData: { mimeType: maskMatch[1], data: maskMatch[2] } });
       }
     } else if (imageBase64) {
       const match = imageBase64.match(/^data:([^;]+);base64,(.+)$/);
@@ -400,6 +405,32 @@ async function initDB() {
       )
     `);
     console.log("Database: managed_users table ready");
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS admin_settings (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        setting_key TEXT NOT NULL UNIQUE,
+        setting_value TEXT NOT NULL DEFAULT '',
+        is_enabled BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    console.log("Database: admin_settings table ready");
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS plans (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        name TEXT NOT NULL,
+        price NUMERIC NOT NULL DEFAULT 0,
+        generation_limit INT NOT NULL DEFAULT 5,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        features JSONB DEFAULT '[]'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    console.log("Database: plans table ready");
 
     await seedDefaults();
   } catch (e) {
@@ -696,6 +727,100 @@ app.delete("/api/admin/users/:id", requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     await pool.query("DELETE FROM managed_users WHERE id=$1", [id]);
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/admin/settings", requireAdmin, async (req, res) => {
+  try {
+    const keys = req.query.keys ? String(req.query.keys).split(",") : null;
+    let query = "SELECT * FROM admin_settings";
+    let params = [];
+    if (keys && keys.length > 0) {
+      const placeholders = keys.map((_, i) => `$${i + 1}`).join(",");
+      query += ` WHERE setting_key IN (${placeholders})`;
+      params = keys;
+    }
+    const { rows } = await pool.query(query, params);
+    res.json({ settings: rows });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/admin/settings", requireAdmin, async (req, res) => {
+  try {
+    const { settings } = req.body;
+    if (!Array.isArray(settings)) return res.status(400).json({ error: "settings array required" });
+    for (const s of settings) {
+      await pool.query(
+        `INSERT INTO admin_settings (setting_key, setting_value, is_enabled, updated_at)
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (setting_key) DO UPDATE SET setting_value=$2, is_enabled=$3, updated_at=NOW()`,
+        [s.setting_key, s.setting_value || "", s.is_enabled !== undefined ? s.is_enabled : false]
+      );
+    }
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/admin/plans", requireAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query("SELECT * FROM plans ORDER BY price ASC");
+    res.json({ plans: rows });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/admin/plans", requireAdmin, async (req, res) => {
+  try {
+    const { name, price, generation_limit, features } = req.body;
+    if (!name) return res.status(400).json({ error: "Name required" });
+    const { rows } = await pool.query(
+      "INSERT INTO plans (name, price, generation_limit, features) VALUES ($1, $2, $3, $4) RETURNING *",
+      [name, price || 0, generation_limit || 5, JSON.stringify(features || [])]
+    );
+    res.json({ plan: rows[0] });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put("/api/admin/plans/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, price, generation_limit, is_active, features } = req.body;
+    const fields = [];
+    const values = [];
+    let idx = 1;
+    if (name !== undefined) { fields.push(`name=$${idx++}`); values.push(name); }
+    if (price !== undefined) { fields.push(`price=$${idx++}`); values.push(price); }
+    if (generation_limit !== undefined) { fields.push(`generation_limit=$${idx++}`); values.push(generation_limit); }
+    if (is_active !== undefined) { fields.push(`is_active=$${idx++}`); values.push(is_active); }
+    if (features !== undefined) { fields.push(`features=$${idx++}`); values.push(JSON.stringify(features)); }
+    if (fields.length === 0) return res.status(400).json({ error: "No fields" });
+    fields.push(`updated_at=NOW()`);
+    values.push(id);
+    const { rows } = await pool.query(
+      `UPDATE plans SET ${fields.join(", ")} WHERE id=$${idx} RETURNING *`,
+      values
+    );
+    if (rows.length === 0) return res.status(404).json({ error: "Not found" });
+    res.json({ plan: rows[0] });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete("/api/admin/plans/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    await pool.query("DELETE FROM plans WHERE id=$1", [id]);
     res.json({ success: true });
   } catch (e) {
     res.status(500).json({ error: e.message });

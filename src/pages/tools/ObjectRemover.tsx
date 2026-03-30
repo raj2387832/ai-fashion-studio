@@ -138,6 +138,12 @@ const ObjectRemover = () => {
     return canvas.toDataURL("image/png");
   };
 
+  const getMaskDataUrl = (): string | null => {
+    const maskCanvas = maskCanvasRef.current;
+    if (!maskCanvas) return null;
+    return maskCanvas.toDataURL("image/png");
+  };
+
   const handleGenerate = async () => {
     if (!image) { toast.error("Please upload a photo first"); return; }
     if (!hasDrawn) { toast.error("Draw over the area you want to remove"); return; }
@@ -145,10 +151,11 @@ const ObjectRemover = () => {
     setGenerating(true);
     try {
       const overlayDataUrl = getOverlayDataUrl();
+      const maskDataUrl = getMaskDataUrl();
       const images = await aiGenerate({
         tool: "object-remover",
         imageBase64: image,
-        options: { overlayBase64: overlayDataUrl },
+        options: { overlayBase64: overlayDataUrl, maskBase64: maskDataUrl },
       });
       setResult(images[0] || null);
       if (images[0]) toast.success("Object removed successfully!");

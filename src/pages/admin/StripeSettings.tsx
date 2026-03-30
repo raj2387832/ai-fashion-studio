@@ -6,8 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { useDemo } from "@/contexts/DemoContext";
+import { adminFetch } from "@/lib/admin-fetch";
 import { Eye, EyeOff, Save, CreditCard, CheckCircle2, AlertTriangle, ExternalLink } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -24,43 +24,44 @@ const StripeSettings = () => {
 
   useEffect(() => {
     if (isDemo) {
-      setPublishableKey("pk_live_51N•••••••••••••••••••••••••rX");
-      setSecretKey("sk_live_51N•••••••••••••••••••••••••qZ");
-      setWebhookSecret("whsec_•••••••••••••••••••••••••mK");
+      setPublishableKey("pk_live_51N\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022rX");
+      setSecretKey("sk_live_51N\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022qZ");
+      setWebhookSecret("whsec_\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022mK");
       setEnabled(true);
       return;
     }
-    supabase.from("admin_settings").select("*").in("setting_key", [
-      "stripe_publishable_key", "stripe_secret_key", "stripe_enabled", "stripe_webhook_secret"
-    ]).then(({ data }) => {
-      if (data) {
-        data.forEach((s: any) => {
+    const fetchSettings = async () => {
+      try {
+        const res = await adminFetch("/api/admin/settings?keys=stripe_publishable_key,stripe_secret_key,stripe_enabled,stripe_webhook_secret");
+        if (!res.ok) return;
+        const data = await res.json();
+        for (const s of (data.settings || [])) {
           if (s.setting_key === "stripe_publishable_key") setPublishableKey(s.setting_value);
           if (s.setting_key === "stripe_secret_key") setSecretKey(s.setting_value);
           if (s.setting_key === "stripe_webhook_secret") setWebhookSecret(s.setting_value);
           if (s.setting_key === "stripe_enabled") setEnabled(s.is_enabled);
-        });
-      }
-    });
+        }
+      } catch { /* settings not configured yet */ }
+    };
+    fetchSettings();
   }, [isDemo]);
-
-  const upsertSetting = async (key: string, value: string, isEnabled?: boolean) => {
-    const payload: any = { setting_key: key, setting_value: value, updated_at: new Date().toISOString() };
-    if (isEnabled !== undefined) payload.is_enabled = isEnabled;
-    const { data: existing } = await supabase.from("admin_settings").select("id").eq("setting_key", key).maybeSingle();
-    if (existing) await supabase.from("admin_settings").update(payload).eq("setting_key", key);
-    else await supabase.from("admin_settings").insert(payload);
-  };
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      await Promise.all([
-        upsertSetting("stripe_publishable_key", publishableKey),
-        upsertSetting("stripe_secret_key", secretKey),
-        upsertSetting("stripe_webhook_secret", webhookSecret),
-        upsertSetting("stripe_enabled", String(enabled), enabled),
-      ]);
+      const res = await adminFetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          settings: [
+            { setting_key: "stripe_publishable_key", setting_value: publishableKey },
+            { setting_key: "stripe_secret_key", setting_value: secretKey },
+            { setting_key: "stripe_webhook_secret", setting_value: webhookSecret },
+            { setting_key: "stripe_enabled", setting_value: String(enabled), is_enabled: enabled },
+          ],
+        }),
+      });
+      if (!res.ok) throw new Error("Failed");
       toast.success("Stripe settings saved!");
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }

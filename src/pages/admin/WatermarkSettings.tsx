@@ -8,8 +8,8 @@ import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Save, Droplets, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { useDemo } from "@/contexts/DemoContext";
+import { adminFetch } from "@/lib/admin-fetch";
 
 const POSITIONS = [
   { value: "center", label: "Center" },
@@ -39,10 +39,11 @@ const WatermarkSettings = () => {
       return;
     }
     const fetchSettings = async () => {
-      const { data } = await supabase.from("admin_settings").select("setting_key, setting_value, is_enabled")
-        .in("setting_key", ["watermark_enabled", "watermark_text", "watermark_logo_url", "watermark_opacity", "watermark_position", "watermark_font_size"]);
-      if (data) {
-        for (const row of data) {
+      try {
+        const res = await adminFetch("/api/admin/settings?keys=watermark_enabled,watermark_text,watermark_logo_url,watermark_opacity,watermark_position,watermark_font_size");
+        if (!res.ok) { setLoading(false); return; }
+        const data = await res.json();
+        for (const row of (data.settings || [])) {
           switch (row.setting_key) {
             case "watermark_enabled": setEnabled(row.is_enabled); break;
             case "watermark_text": setText(row.setting_value || "Upgrade to Pro"); break;
@@ -52,31 +53,30 @@ const WatermarkSettings = () => {
             case "watermark_font_size": setFontSize(Number(row.setting_value) || 24); break;
           }
         }
-      }
+      } catch { /* not configured yet */ }
       setLoading(false);
     };
     fetchSettings();
   }, [isDemo]);
 
-  const upsertSetting = async (key: string, value: string, isEnabled?: boolean) => {
-    const payload: any = { setting_key: key, setting_value: value, updated_at: new Date().toISOString() };
-    if (isEnabled !== undefined) payload.is_enabled = isEnabled;
-    const { data: existing } = await supabase.from("admin_settings").select("id").eq("setting_key", key).maybeSingle();
-    if (existing) await supabase.from("admin_settings").update(payload).eq("setting_key", key);
-    else await supabase.from("admin_settings").insert(payload);
-  };
-
   const handleSave = async () => {
     setSaving(true);
     try {
-      await Promise.all([
-        upsertSetting("watermark_enabled", String(enabled), enabled),
-        upsertSetting("watermark_text", text),
-        upsertSetting("watermark_logo_url", logoUrl),
-        upsertSetting("watermark_opacity", String(opacity)),
-        upsertSetting("watermark_position", position),
-        upsertSetting("watermark_font_size", String(fontSize)),
-      ]);
+      const res = await adminFetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          settings: [
+            { setting_key: "watermark_enabled", setting_value: String(enabled), is_enabled: enabled },
+            { setting_key: "watermark_text", setting_value: text },
+            { setting_key: "watermark_logo_url", setting_value: logoUrl },
+            { setting_key: "watermark_opacity", setting_value: String(opacity) },
+            { setting_key: "watermark_position", setting_value: position },
+            { setting_key: "watermark_font_size", setting_value: String(fontSize) },
+          ],
+        }),
+      });
+      if (!res.ok) throw new Error("Failed");
       toast.success("Watermark settings saved!");
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
@@ -98,7 +98,7 @@ const WatermarkSettings = () => {
           if (!res.ok) throw new Error(data.error || "Upload failed");
           setLogoUrl(data.url);
           toast.success("Logo uploaded!");
-        } catch (err: any) { toast.error(err.message || "Upload failed"); }
+        } catch (err: unknown) { toast.error(err instanceof Error ? err.message : "Upload failed"); }
         finally { setUploading(false); }
       };
       reader.onerror = () => { toast.error("Failed to read file"); setUploading(false); };
