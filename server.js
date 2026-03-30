@@ -360,8 +360,113 @@ async function initDB() {
       )
     `);
     console.log("Database: clothing_styles table ready");
+    await seedDefaults();
   } catch (e) {
     console.error("Database init error:", e.message);
+  }
+}
+
+async function seedDefaults() {
+  try {
+    const { rows } = await pool.query("SELECT COUNT(*) as cnt FROM clothing_styles");
+    if (parseInt(rows[0].cnt) > 0) return;
+    console.log("Seeding default styles into database...");
+
+    const defaultClothing = [
+      { id: "default-tshirt", name: "T-Shirt", category: "Casual", image_url: "/style-images/tshirt.png", prompt: "A plain white cotton crew-neck t-shirt, relaxed fit, casual everyday wear", tool_type: "clothes-changer" },
+      { id: "default-hoodie", name: "Hoodie", category: "Casual", image_url: "/style-images/hoodie.png", prompt: "A comfortable oversized pullover hoodie in heather gray with a front kangaroo pocket", tool_type: "clothes-changer" },
+      { id: "default-bomber", name: "Bomber Jacket", category: "Streetwear", image_url: "/style-images/bomber.png", prompt: "A classic black satin bomber jacket with ribbed cuffs and collar, zip front", tool_type: "clothes-changer" },
+      { id: "default-leather-jacket", name: "Leather Jacket", category: "Streetwear", image_url: "/style-images/leather-jacket.png", prompt: "A fitted black leather biker jacket with silver zipper details and snap collar", tool_type: "clothes-changer" },
+      { id: "default-denim-jacket", name: "Denim Jacket", category: "Casual", image_url: "/style-images/denim-jacket.png", prompt: "A classic medium-wash blue denim trucker jacket with brass button closure", tool_type: "clothes-changer" },
+      { id: "default-suit", name: "Business Suit", category: "Formal", image_url: "/style-images/suit.png", prompt: "A tailored navy blue two-piece business suit with white dress shirt and silk tie", tool_type: "clothes-changer" },
+      { id: "default-tuxedo", name: "Tuxedo", category: "Formal", image_url: "/style-images/tuxedo.png", prompt: "A classic black tuxedo with satin lapels, white dress shirt, and black bow tie", tool_type: "clothes-changer" },
+      { id: "default-blazer", name: "Blazer & Chinos", category: "Formal", image_url: "/style-images/blazer.png", prompt: "A smart casual navy blazer paired with tan chinos and a light blue button-down shirt", tool_type: "clothes-changer" },
+      { id: "default-dress", name: "Evening Dress", category: "Formal", image_url: "/style-images/evening-dress.png", prompt: "An elegant floor-length black evening gown with a fitted silhouette and subtle shimmer", tool_type: "clothes-changer" },
+      { id: "default-cocktail", name: "Cocktail Dress", category: "Formal", image_url: "/style-images/cocktail-dress.png", prompt: "A knee-length red cocktail dress with a sweetheart neckline and A-line skirt", tool_type: "clothes-changer" },
+      { id: "default-saree", name: "Saree", category: "Traditional", image_url: "/style-images/saree.png", prompt: "A beautiful silk saree in deep maroon with intricate gold zari border and matching blouse", tool_type: "clothes-changer" },
+      { id: "default-kimono", name: "Kimono", category: "Traditional", image_url: "/style-images/kimono.png", prompt: "A traditional Japanese kimono in dark blue with cherry blossom floral pattern and obi sash", tool_type: "clothes-changer" },
+      { id: "default-hanbok", name: "Hanbok", category: "Traditional", image_url: "/style-images/hanbok.png", prompt: "A traditional Korean hanbok with a vibrant pink jeogori top and long flowing navy chima skirt", tool_type: "clothes-changer" },
+      { id: "default-kurta", name: "Kurta Pajama", category: "Traditional", image_url: "/style-images/kurta.png", prompt: "A white cotton kurta pajama set with subtle embroidery on the neckline, traditional Indian menswear", tool_type: "clothes-changer" },
+      { id: "default-sportswear", name: "Athletic Wear", category: "Athletic", image_url: "/style-images/athletic.png", prompt: "A sleek black athletic outfit: compression shirt, jogger pants, and running shoes", tool_type: "clothes-changer" },
+      { id: "default-gym", name: "Gym Tank & Shorts", category: "Athletic", image_url: "/style-images/gym.png", prompt: "A fitted gym tank top and basketball shorts in black, sporty athletic look", tool_type: "clothes-changer" },
+      { id: "default-yoga", name: "Yoga Outfit", category: "Athletic", image_url: "/style-images/yoga.png", prompt: "A pastel purple yoga outfit: seamless sports bra and high-waisted leggings, athleisure style", tool_type: "clothes-changer" },
+      { id: "default-streetwear", name: "Streetwear Set", category: "Streetwear", image_url: "/style-images/streetwear.png", prompt: "Urban streetwear outfit: oversized graphic tee, baggy cargo pants, chunky sneakers, and a snapback cap", tool_type: "clothes-changer" },
+      { id: "default-techwear", name: "Techwear", category: "Streetwear", image_url: "/style-images/techwear.png", prompt: "Futuristic techwear outfit: black tactical vest, waterproof cargo pants with straps, and combat boots", tool_type: "clothes-changer" },
+      { id: "default-vintage", name: "Vintage 70s", category: "Casual", image_url: "/style-images/vintage-70s.png", prompt: "A retro 1970s outfit: flared bell-bottom jeans, a patterned collared shirt with wide lapels", tool_type: "clothes-changer" },
+      { id: "default-grunge", name: "90s Grunge", category: "Casual", image_url: "/style-images/grunge.png", prompt: "A 90s grunge look: oversized flannel shirt, ripped jeans, band tee, and combat boots", tool_type: "clothes-changer" },
+      { id: "default-preppy", name: "Preppy", category: "Casual", image_url: "/style-images/preppy.png", prompt: "A preppy outfit: argyle sweater vest over a collared white shirt, khaki pants, loafers", tool_type: "clothes-changer" },
+      { id: "default-punk", name: "Punk Rock", category: "Streetwear", image_url: "/style-images/punk.png", prompt: "A punk rock outfit: studded leather vest, torn black jeans, band patches, chains, and Doc Martens boots", tool_type: "clothes-changer" },
+      { id: "default-aot-scout", name: "AOT Scout Regiment", category: "Anime", image_url: "/style-images/aot-scout.png", prompt: "Attack on Titan Survey Corps / Scout Regiment uniform", tool_type: "clothes-changer" },
+      { id: "default-aot-military", name: "AOT Military Police", category: "Anime", image_url: "/style-images/aot-military.png", prompt: "Attack on Titan Military Police Brigade uniform", tool_type: "clothes-changer" },
+      { id: "default-deathnote-light", name: "Light Yagami", category: "Anime", image_url: "/style-images/light-yagami.png", prompt: "Light Yagami (Death Note) outfit: a neat beige/tan blazer over a red-brown turtleneck sweater", tool_type: "clothes-changer" },
+      { id: "default-deathnote-l", name: "L Lawliet", category: "Anime", image_url: "/style-images/l-lawliet.png", prompt: "L Lawliet (Death Note) signature outfit: oversized plain white long-sleeve shirt, baggy blue jeans", tool_type: "clothes-changer" },
+      { id: "default-naruto", name: "Naruto Uzumaki", category: "Anime", image_url: "/style-images/naruto.png", prompt: "Naruto Uzumaki Shippuden outfit: orange and black tracksuit jacket", tool_type: "clothes-changer" },
+      { id: "default-sasuke", name: "Sasuke Uchiha", category: "Anime", image_url: "/style-images/sasuke.png", prompt: "Sasuke Uchiha Shippuden outfit: white open-front shirt/kimono top with purple rope belt", tool_type: "clothes-changer" },
+      { id: "default-goku", name: "Goku (Dragon Ball)", category: "Anime", image_url: "/style-images/goku.png", prompt: "Son Goku Dragon Ball Z outfit: orange martial arts gi with blue undershirt", tool_type: "clothes-changer" },
+      { id: "default-demonslayer", name: "Tanjiro Kamado", category: "Anime", image_url: "/style-images/tanjiro.png", prompt: "Tanjiro Kamado (Demon Slayer) outfit: green-and-black checkered haori jacket", tool_type: "clothes-changer" },
+      { id: "default-jjk-gojo", name: "Gojo Satoru", category: "Anime", image_url: "/style-images/gojo.png", prompt: "Gojo Satoru (Jujutsu Kaisen) outfit: navy blue uniform jacket with high collar", tool_type: "clothes-changer" },
+      { id: "default-onepiece-luffy", name: "Luffy (One Piece)", category: "Anime", image_url: "/style-images/luffy.png", prompt: "Monkey D. Luffy (One Piece) outfit: red open vest, blue denim shorts, straw hat", tool_type: "clothes-changer" },
+      { id: "default-mha-deku", name: "Deku (My Hero)", category: "Anime", image_url: "/style-images/deku.png", prompt: "Izuku Midoriya (My Hero Academia) hero costume: dark green full-body jumpsuit", tool_type: "clothes-changer" },
+      { id: "default-spy-loid", name: "Loid Forger", category: "Anime", image_url: "/style-images/loid-forger.png", prompt: "Loid Forger (Spy x Family) outfit: light gray three-piece suit with green necktie", tool_type: "clothes-changer" },
+      { id: "default-chainsaw", name: "Denji (Chainsaw Man)", category: "Anime", image_url: "/style-images/denji.png", prompt: "Denji (Chainsaw Man) outfit: white dress shirt, black necktie, dark pants", tool_type: "clothes-changer" },
+      { id: "default-toga", name: "Roman Toga", category: "Traditional", image_url: "/style-images/toga.png", prompt: "A classic white Roman toga draped elegantly with gold trim and a laurel wreath crown", tool_type: "clothes-changer" },
+      { id: "default-cyberpunk", name: "Cyberpunk", category: "Streetwear", image_url: "/style-images/cyberpunk.png", prompt: "A futuristic cyberpunk outfit: neon-accented black jacket with LED strips", tool_type: "clothes-changer" },
+      { id: "default-medieval", name: "Medieval Knight", category: "Traditional", image_url: "/style-images/medieval.png", prompt: "A medieval knight outfit: polished silver plate armor with chainmail underlay, red cape", tool_type: "clothes-changer" },
+      { id: "default-pirate", name: "Pirate Captain", category: "Traditional", image_url: "/style-images/pirate.png", prompt: "A classic pirate captain outfit: long red frock coat with gold trim, white ruffled shirt", tool_type: "clothes-changer" },
+    ];
+
+    const defaultHairstyles = [
+      { id: "hair-buzz-cut", name: "Buzz Cut", category: "Classic", image_url: "/style-images/hair/buzz-cut.png", prompt: "A very short, clean buzz cut hairstyle", tool_type: "hairstyle-changer" },
+      { id: "hair-crew-cut", name: "Crew Cut", category: "Classic", image_url: "/style-images/hair/crew-cut.png", prompt: "A classic crew cut hairstyle with slightly longer hair on top", tool_type: "hairstyle-changer" },
+      { id: "hair-pompadour", name: "Pompadour", category: "Classic", image_url: "/style-images/hair/pompadour.png", prompt: "A classic pompadour hairstyle with volume swept upward", tool_type: "hairstyle-changer" },
+      { id: "hair-slick-back", name: "Slicked Back", category: "Classic", image_url: "/style-images/hair/slick-back.png", prompt: "A sleek slicked-back hairstyle combed straight back", tool_type: "hairstyle-changer" },
+      { id: "hair-side-part", name: "Side Part", category: "Classic", image_url: "/style-images/hair/side-part.png", prompt: "A clean side-parted hairstyle with a defined part line", tool_type: "hairstyle-changer" },
+      { id: "hair-quiff", name: "Quiff", category: "Modern", image_url: "/style-images/hair/quiff.png", prompt: "A modern quiff hairstyle with voluminous hair swept upward", tool_type: "hairstyle-changer" },
+      { id: "hair-undercut", name: "Undercut", category: "Modern", image_url: "/style-images/hair/undercut.png", prompt: "A sharp undercut hairstyle with long hair on top and buzzed sides", tool_type: "hairstyle-changer" },
+      { id: "hair-fade", name: "High Fade", category: "Modern", image_url: "/style-images/hair/fade.png", prompt: "A high skin fade hairstyle with gradual taper", tool_type: "hairstyle-changer" },
+      { id: "hair-textured-crop", name: "Textured Crop", category: "Modern", image_url: "/style-images/hair/textured-crop.png", prompt: "A textured French crop with choppy layered fringe", tool_type: "hairstyle-changer" },
+      { id: "hair-man-bun", name: "Man Bun", category: "Modern", image_url: "/style-images/hair/man-bun.png", prompt: "A man bun hairstyle with long hair gathered in a neat bun", tool_type: "hairstyle-changer" },
+      { id: "hair-curtain-bangs", name: "Curtain Bangs", category: "Trendy", image_url: "/style-images/hair/curtain-bangs.png", prompt: "Curtain bangs parted in the middle framing the face", tool_type: "hairstyle-changer" },
+      { id: "hair-wolf-cut", name: "Wolf Cut", category: "Trendy", image_url: "/style-images/hair/wolf-cut.png", prompt: "A trendy wolf cut with heavy layers and shaggy shape", tool_type: "hairstyle-changer" },
+      { id: "hair-shag", name: "Shag Cut", category: "Trendy", image_url: "/style-images/hair/shag.png", prompt: "A modern shag haircut with lots of layers and choppy bangs", tool_type: "hairstyle-changer" },
+      { id: "hair-pixie", name: "Pixie Cut", category: "Trendy", image_url: "/style-images/hair/pixie.png", prompt: "A chic pixie cut, very short on sides with textured top", tool_type: "hairstyle-changer" },
+      { id: "hair-bob", name: "Bob Cut", category: "Trendy", image_url: "/style-images/hair/bob.png", prompt: "A classic bob haircut at chin length, straight and sleek", tool_type: "hairstyle-changer" },
+      { id: "hair-braids", name: "Box Braids", category: "Trendy", image_url: "/style-images/hair/braids.png", prompt: "Long box braids with neat uniform square-sectioned braids", tool_type: "hairstyle-changer" },
+      { id: "hair-cornrows", name: "Cornrows", category: "Trendy", image_url: "/style-images/hair/cornrows.png", prompt: "Tight cornrow braids close to the scalp in straight parallel lines", tool_type: "hairstyle-changer" },
+      { id: "hair-mohawk", name: "Mohawk", category: "Modern", image_url: "/style-images/hair/mohawk.png", prompt: "A bold mohawk with a tall strip of spiked hair, shaved sides", tool_type: "hairstyle-changer" },
+      { id: "hair-afro", name: "Afro", category: "Classic", image_url: "/style-images/hair/afro.png", prompt: "A full rounded natural afro with voluminous curly texture", tool_type: "hairstyle-changer" },
+      { id: "hair-long-waves", name: "Long Wavy", category: "Classic", image_url: "/style-images/hair/long-waves.png", prompt: "Long wavy hair flowing past the shoulders with natural loose waves", tool_type: "hairstyle-changer" },
+      { id: "hair-eren", name: "Eren Yeager", category: "Anime", image_url: "/style-images/hair/eren.png", prompt: "Eren Yeager (Attack on Titan S4) long dark hair in loose man bun", tool_type: "hairstyle-changer" },
+      { id: "hair-mikasa", name: "Mikasa Ackerman", category: "Anime", image_url: "/style-images/hair/mikasa.png", prompt: "Mikasa Ackerman short black bob cut, chin-length, sleek", tool_type: "hairstyle-changer" },
+      { id: "hair-levi", name: "Levi Ackerman", category: "Anime", image_url: "/style-images/hair/levi.png", prompt: "Levi Ackerman black undercut with straight short hair falling forward", tool_type: "hairstyle-changer" },
+      { id: "hair-light", name: "Light Yagami", category: "Anime", image_url: "/style-images/hair/light-yagami.png", prompt: "Light Yagami medium auburn hair with side-swept bangs", tool_type: "hairstyle-changer" },
+      { id: "hair-l", name: "L Lawliet", category: "Anime", image_url: "/style-images/hair/l-lawliet.png", prompt: "L Lawliet messy unkempt black hair sticking out in all directions", tool_type: "hairstyle-changer" },
+      { id: "hair-misa", name: "Misa Amane", category: "Anime", image_url: "/style-images/hair/misa.png", prompt: "Misa Amane long blonde hair in twin pigtails with bangs", tool_type: "hairstyle-changer" },
+      { id: "hair-naruto", name: "Naruto Uzumaki", category: "Anime", image_url: "/style-images/hair/naruto.png", prompt: "Naruto spiky bright blonde hair sticking up wildly", tool_type: "hairstyle-changer" },
+      { id: "hair-sasuke", name: "Sasuke Uchiha", category: "Anime", image_url: "/style-images/hair/sasuke.png", prompt: "Sasuke dark spiky hair with long bangs and duck-tail spike at back", tool_type: "hairstyle-changer" },
+      { id: "hair-kakashi", name: "Kakashi Hatake", category: "Anime", image_url: "/style-images/hair/kakashi.png", prompt: "Kakashi gravity-defying silver spiky hair swept to one side", tool_type: "hairstyle-changer" },
+      { id: "hair-goku", name: "Goku (Super Saiyan)", category: "Anime", image_url: "/style-images/hair/goku-ssj.png", prompt: "Goku Super Saiyan dramatic spiky golden-blonde hair standing up", tool_type: "hairstyle-changer" },
+      { id: "hair-vegeta", name: "Vegeta", category: "Anime", image_url: "/style-images/hair/vegeta.png", prompt: "Vegeta jet-black flame-shaped hair standing straight up", tool_type: "hairstyle-changer" },
+      { id: "hair-tanjiro", name: "Tanjiro Kamado", category: "Anime", image_url: "/style-images/hair/tanjiro.png", prompt: "Tanjiro short burgundy-red hair with black tips, messy", tool_type: "hairstyle-changer" },
+      { id: "hair-zenitsu", name: "Zenitsu Agatsuma", category: "Anime", image_url: "/style-images/hair/zenitsu.png", prompt: "Zenitsu bright golden-yellow hair with orange tips, messy wavy", tool_type: "hairstyle-changer" },
+      { id: "hair-gojo", name: "Gojo Satoru", category: "Anime", image_url: "/style-images/hair/gojo.png", prompt: "Gojo white/silver spiky hair swept upward, fluffy volume", tool_type: "hairstyle-changer" },
+      { id: "hair-yuji", name: "Yuji Itadori", category: "Anime", image_url: "/style-images/hair/yuji.png", prompt: "Yuji short spiky pink-brown undercut hair", tool_type: "hairstyle-changer" },
+      { id: "hair-luffy", name: "Monkey D. Luffy", category: "Anime", image_url: "/style-images/hair/luffy.png", prompt: "Luffy short messy jet-black hair sticking out wildly", tool_type: "hairstyle-changer" },
+      { id: "hair-zoro", name: "Roronoa Zoro", category: "Anime", image_url: "/style-images/hair/zoro.png", prompt: "Zoro very short cropped green/moss-colored buzz-cut hair", tool_type: "hairstyle-changer" },
+      { id: "hair-deku", name: "Deku (Izuku)", category: "Anime", image_url: "/style-images/hair/deku.png", prompt: "Deku messy dark green curly fluffy hair", tool_type: "hairstyle-changer" },
+      { id: "hair-todoroki", name: "Shoto Todoroki", category: "Anime", image_url: "/style-images/hair/todoroki.png", prompt: "Todoroki split-colored hair: left white, right crimson red", tool_type: "hairstyle-changer" },
+    ];
+
+    const allDefaults = [...defaultClothing, ...defaultHairstyles];
+    for (const s of allDefaults) {
+      await pool.query(
+        `INSERT INTO clothing_styles (id, name, category, image_url, prompt, is_active, tool_type) VALUES ($1, $2, $3, $4, $5, true, $6) ON CONFLICT (id) DO NOTHING`,
+        [s.id, s.name, s.category, s.image_url, s.prompt, s.tool_type]
+      );
+    }
+    console.log(`Seeded ${allDefaults.length} default styles`);
+  } catch (e) {
+    console.error("Seed error:", e.message);
   }
 }
 

@@ -38,9 +38,9 @@ const HairstyleChanger = () => {
     const fetchStyles = async () => {
       try {
         const response = await fetch("/api/styles?tool_type=hairstyle-changer");
-        const data = await response.json();
-        const dbStyles = (data.styles || []) as HairstyleOption[];
-        setStyles(dbStyles.length > 0 ? dbStyles : DEFAULT_HAIRSTYLES);
+        if (!response.ok) throw new Error("Failed to fetch");
+        const data: { styles: HairstyleOption[] } = await response.json();
+        setStyles(data.styles.length > 0 ? data.styles : DEFAULT_HAIRSTYLES);
       } catch {
         setStyles(DEFAULT_HAIRSTYLES);
       }

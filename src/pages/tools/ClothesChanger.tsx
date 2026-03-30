@@ -42,9 +42,9 @@ const ClothesChanger = () => {
     const fetchStyles = async () => {
       try {
         const response = await fetch("/api/styles?tool_type=clothes-changer");
-        const data = await response.json();
-        const dbStyles = (data.styles || []) as ClothingStyle[];
-        setStyles(dbStyles.length > 0 ? dbStyles : DEFAULT_CLOTHING_STYLES);
+        if (!response.ok) throw new Error("Failed to fetch");
+        const data: { styles: ClothingStyle[] } = await response.json();
+        setStyles(data.styles.length > 0 ? data.styles : DEFAULT_CLOTHING_STYLES);
       } catch {
         setStyles(DEFAULT_CLOTHING_STYLES);
       }
@@ -76,8 +76,9 @@ const ClothesChanger = () => {
       setResult(images[0] || null);
       if (images[0]) toast.success("Outfit generated successfully!");
       else toast.error("No image generated. Try again.");
-    } catch (e: any) {
-      toast.error(e.message || "Generation failed");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Generation failed";
+      toast.error(message);
     } finally {
       setGenerating(false);
     }

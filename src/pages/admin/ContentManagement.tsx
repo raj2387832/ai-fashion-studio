@@ -11,9 +11,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Plus, Trash2, Edit, Loader2, Sparkles, Check, X, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useDemo } from "@/contexts/DemoContext";
-import { useAuth } from "@/contexts/AuthContext";
-import { DEFAULT_CLOTHING_STYLES } from "@/data/default-clothing-styles";
-import { DEFAULT_HAIRSTYLES } from "@/data/default-hairstyles";
 
 interface ClothingStyle {
   id: string; name: string; category: string; image_url: string | null;
@@ -72,8 +69,10 @@ const TOOL_CONFIG: Record<string, {
 };
 
 const DEMO_STYLES: ClothingStyle[] = [
-  ...DEFAULT_CLOTHING_STYLES.map(s => ({ ...s, prompt: s.prompt as string | null, is_active: true, tool_type: "clothes-changer" })),
-  ...DEFAULT_HAIRSTYLES.map(s => ({ ...s, prompt: s.prompt as string | null, is_active: true, tool_type: "hairstyle-changer" })),
+  { id: "ds1", name: "Classic Bomber Jacket", category: "Casual", image_url: null, prompt: "A classic black bomber jacket with ribbed collar", is_active: true, tool_type: "clothes-changer" },
+  { id: "ds2", name: "Red Silk Dress", category: "Formal", image_url: null, prompt: "An elegant red silk dress with flowing skirt", is_active: true, tool_type: "clothes-changer" },
+  { id: "ds3", name: "Tropical Beach", category: "Outdoor", image_url: null, prompt: "A tropical beach at golden hour with palm trees", is_active: true, tool_type: "background-changer" },
+  { id: "ds4", name: "Luxury Penthouse", category: "Indoor", image_url: null, prompt: "Modern luxury penthouse with city skyline view", is_active: true, tool_type: "background-changer" },
 ];
 
 function getAdminToken(): string | null {
@@ -84,9 +83,9 @@ const getConfig = (toolType: string) => TOOL_CONFIG[toolType] || TOOL_CONFIG["cl
 
 const ContentManagement = () => {
   const { isDemo } = useDemo();
-  const { isBuiltInAdmin } = useAuth();
   const [styles, setStyles] = useState<ClothingStyle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("All");
   const [toolFilter, setToolFilter] = useState("All");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -103,19 +102,26 @@ const ContentManagement = () => {
   const config = getConfig(formToolType);
 
   const fetchStyles = async () => {
-    if (isDemo) { setStyles(DEMO_STYLES); setLoading(false); return; }
+    if (isDemo) { setStyles(DEMO_STYLES); setLoading(false); setError(null); return; }
     setLoading(true);
+    setError(null);
     try {
       const token = getAdminToken();
+      if (!token) throw new Error("Not authenticated");
       const response = await fetch("/api/admin/styles", {
-        headers: token ? { "x-admin-token": token } : {},
+        headers: { "x-admin-token": token },
       });
-      if (!response.ok) throw new Error("Failed");
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Server error (${response.status})`);
+      }
       const data = await response.json();
-      const dbStyles = (data.styles || []) as ClothingStyle[];
-      setStyles(dbStyles.length > 0 ? dbStyles : DEMO_STYLES);
-    } catch {
-      setStyles(DEMO_STYLES);
+      setStyles((data.styles || []) as ClothingStyle[]);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to load styles";
+      setError(message);
+      toast.error(message);
+      setStyles([]);
     }
     setLoading(false);
   };
@@ -149,8 +155,10 @@ const ContentManagement = () => {
       if (!data?.image) throw new Error("No image generated");
       setPreviewImage(data.image);
       toast.success("Image generated!");
-    } catch (e: any) { toast.error(e.message || "Generation failed"); }
-    finally { setGenerating(false); }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Generation failed";
+      toast.error(message);
+    } finally { setGenerating(false); }
   };
 
   const uploadImage = async (base64: string, styleName: string): Promise<string | null> => {
@@ -184,9 +192,8 @@ const ContentManagement = () => {
     const payload = { name: formName.trim(), category: formCategory, is_active: formActive, image_url: imageUrl, prompt: formPrompt.trim() || null, tool_type: formToolType };
 
     try {
-      const isDefault = editingStyle?.id?.startsWith("default-") || editingStyle?.id?.startsWith("hair-");
-      const url = editingStyle && !isDefault ? `/api/admin/styles/${editingStyle.id}` : "/api/admin/styles";
-      const method = editingStyle && !isDefault ? "PUT" : "POST";
+      const url = editingStyle ? `/api/admin/styles/${editingStyle.id}` : "/api/admin/styles";
+      const method = editingStyle ? "PUT" : "POST";
 
       const response = await fetch(url, {
         method,
@@ -195,20 +202,16 @@ const ContentManagement = () => {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error || "Failed");
-      toast.success(editingStyle && !isDefault ? "Style updated!" : "Style added!");
-    } catch (e: any) {
-      toast.error(e.message || "Failed to save");
+      toast.success(editingStyle ? "Style updated!" : "Style added!");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to save";
+      toast.error(message);
     }
     setSaving(false); setDialogOpen(false); fetchStyles();
   };
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete "${name}"?`)) return;
-    const isDefault = id.startsWith("default-") || id.startsWith("hair-");
-    if (isDefault) {
-      toast.error("Default styles cannot be deleted. You can hide them instead.");
-      return;
-    }
     const token = getAdminToken();
     try {
       const response = await fetch(`/api/admin/styles/${id}`, {
@@ -221,11 +224,6 @@ const ContentManagement = () => {
   };
 
   const toggleActive = async (style: ClothingStyle) => {
-    const isDefault = style.id.startsWith("default-") || style.id.startsWith("hair-");
-    if (isDefault) {
-      toast.info("Default styles are always active. Add custom styles to manage visibility.");
-      return;
-    }
     const token = getAdminToken();
     try {
       const response = await fetch(`/api/admin/styles/${style.id}`, {
@@ -266,6 +264,11 @@ const ContentManagement = () => {
 
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
+      ) : error ? (
+        <div className="py-12 text-center space-y-3">
+          <p className="text-destructive">{error}</p>
+          <Button variant="outline" onClick={fetchStyles}>Retry</Button>
+        </div>
       ) : filtered.length === 0 ? (
         <p className="py-12 text-center text-muted-foreground">No styles found. Add one above!</p>
       ) : (
