@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
 import { aiGenerate } from "@/lib/ai-generate";
-import { supabase } from "@/integrations/supabase/client";
 
 type Mode = "text-to-image" | "style-transfer";
 
@@ -39,17 +38,18 @@ const ImageGenerator = () => {
   const [loadingStyles, setLoadingStyles] = useState(true);
 
   useEffect(() => {
-    const fetch = async () => {
-      const { data } = await supabase
-        .from("clothing_styles")
-        .select("id, name, image_url, prompt")
-        .eq("is_active", true)
-        .filter("tool_type", "eq", "image-generator")
-        .order("created_at", { ascending: true });
-      setDbStyles((data as StyleOption[]) || []);
+    const fetchStyles = async () => {
+      try {
+        const response = await fetch("/api/styles?tool_type=image-generator");
+        if (!response.ok) throw new Error("Failed to fetch");
+        const data: { styles: StyleOption[] } = await response.json();
+        setDbStyles(data.styles);
+      } catch {
+        setDbStyles([]);
+      }
       setLoadingStyles(false);
     };
-    fetch();
+    fetchStyles();
   }, []);
 
   const useDb = dbStyles.length > 0;
@@ -94,8 +94,8 @@ const ImageGenerator = () => {
       setResults(images.filter(Boolean));
       if (images.length > 0) toast.success("Image generated!");
       else toast.error("No image generated, try a different prompt.");
-    } catch (e: any) {
-      toast.error(e.message || "Generation failed");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Generation failed");
     } finally {
       setGenerating(false);
     }

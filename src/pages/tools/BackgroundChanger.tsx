@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
 import { aiGenerate } from "@/lib/ai-generate";
-import { supabase } from "@/integrations/supabase/client";
 
 import bgStudio from "@/assets/bg-studio.jpg";
 import bgStreet from "@/assets/bg-street.jpg";
@@ -53,17 +52,18 @@ const BackgroundChanger = () => {
   const [loadingStyles, setLoadingStyles] = useState(true);
 
   useEffect(() => {
-    const fetch = async () => {
-      const { data } = await supabase
-        .from("clothing_styles")
-        .select("id, name, image_url, prompt")
-        .eq("is_active", true)
-        .filter("tool_type", "eq", "background-changer")
-        .order("created_at", { ascending: true });
-      setDbStyles((data as StyleOption[]) || []);
+    const fetchStyles = async () => {
+      try {
+        const response = await fetch("/api/styles?tool_type=background-changer");
+        if (!response.ok) throw new Error("Failed to fetch");
+        const data: { styles: StyleOption[] } = await response.json();
+        setDbStyles(data.styles);
+      } catch {
+        setDbStyles([]);
+      }
       setLoadingStyles(false);
     };
-    fetch();
+    fetchStyles();
   }, []);
 
   const useDb = dbStyles.length > 0;
@@ -95,8 +95,8 @@ const BackgroundChanger = () => {
       setResult(images[0] || null);
       if (images[0]) toast.success("Background changed!");
       else toast.error("No image generated. Try again.");
-    } catch (e: any) {
-      toast.error(e.message || "Generation failed");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Generation failed");
     } finally {
       setGenerating(false);
     }

@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { downloadImage } from "@/lib/download";
 import { aiGenerate } from "@/lib/ai-generate";
-import { supabase } from "@/integrations/supabase/client";
 
 interface StyleOption {
   id: string;
@@ -25,17 +24,18 @@ const OutfitGenerator = () => {
   const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetch = async () => {
-      const { data } = await supabase
-        .from("clothing_styles")
-        .select("id, name, image_url, prompt")
-        .eq("is_active", true)
-        .filter("tool_type", "eq", "outfit-generator")
-        .order("created_at", { ascending: true });
-      setDbStyles((data as StyleOption[]) || []);
+    const fetchStyles = async () => {
+      try {
+        const response = await fetch("/api/styles?tool_type=outfit-generator");
+        if (!response.ok) throw new Error("Failed to fetch");
+        const data: { styles: StyleOption[] } = await response.json();
+        setDbStyles(data.styles);
+      } catch {
+        setDbStyles([]);
+      }
       setLoadingStyles(false);
     };
-    fetch();
+    fetchStyles();
   }, []);
 
   const useDb = dbStyles.length > 0;
@@ -67,8 +67,8 @@ const OutfitGenerator = () => {
       setResults(allImages.filter(Boolean));
       if (allImages.length > 0) toast.success(`${allImages.length} outfit(s) generated!`);
       else toast.error("No images generated. Try again.");
-    } catch (e: any) {
-      toast.error(e.message || "Generation failed");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Generation failed");
     } finally {
       setGenerating(false);
     }
@@ -100,7 +100,6 @@ const OutfitGenerator = () => {
             </CardContent>
           </Card>
 
-          {/* Style selector from admin content management */}
           {loadingStyles ? (
             <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
           ) : useDb ? (

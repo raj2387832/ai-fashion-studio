@@ -1,5 +1,3 @@
-import { supabase } from "@/integrations/supabase/client";
-
 interface GenerateOptions {
   tool: "clothes-changer" | "outfit-generator" | "background-changer" | "fashion-photoshoot" | "object-remover" | "hairstyle-changer";
   imageBase64: string;
@@ -23,13 +21,14 @@ async function applyWatermark(imageBase64: string): Promise<string> {
 
 async function saveGeneration(toolName: string, outputUrl: string) {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    await supabase.from("generations").insert({
-      user_id: user.id,
-      tool_name: toolName,
-      output_url: outputUrl,
-      status: "completed",
+    await fetch("/api/generations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tool_name: toolName,
+        output_url: outputUrl,
+        status: "completed",
+      }),
     });
   } catch {
   }

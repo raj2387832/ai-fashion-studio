@@ -58,9 +58,10 @@ const AISettings = () => {
     if (guardDemo("Saving API key")) return;
     setSaving(true);
     try {
+      const token = localStorage.getItem("admin_session_token") || "";
       const response = await fetch("/api/save-api-key", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-admin-token": token },
         body: JSON.stringify({ key: apiKey.trim() }),
       });
       const data = await response.json();
@@ -89,8 +90,8 @@ const AISettings = () => {
       if (!response.ok || data?.error) throw new Error(data?.error || "Test failed");
       if (data?.image) toast.success("AI connection working! Image generated successfully.");
       else toast.error("Test returned no image");
-    } catch (e: any) {
-      toast.error(e.message || "AI connection test failed");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "AI connection test failed");
     }
     setTesting(false);
   };

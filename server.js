@@ -101,7 +101,7 @@ function saveApiKey(key) {
   writeFileSync(KEY_FILE, JSON.stringify({ key }), "utf8");
 }
 
-app.post("/api/save-api-key", (req, res) => {
+app.post("/api/save-api-key", requireAdmin, (req, res) => {
   try {
     const { key } = req.body;
     if (!key || typeof key !== "string" || !key.trim()) {
@@ -360,6 +360,18 @@ async function initDB() {
       )
     `);
     console.log("Database: clothing_styles table ready");
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS generations (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        tool_name TEXT NOT NULL,
+        output_url TEXT,
+        status TEXT NOT NULL DEFAULT 'completed',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    console.log("Database: generations table ready");
+
     await seedDefaults();
   } catch (e) {
     console.error("Database init error:", e.message);
@@ -538,6 +550,40 @@ app.delete("/api/admin/styles/:id", requireAdmin, async (req, res) => {
     const { id } = req.params;
     await pool.query("DELETE FROM clothing_styles WHERE id=$1", [id]);
     res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/generations", async (req, res) => {
+  try {
+    const { tool_name, output_url, status } = req.body;
+    if (!tool_name) return res.status(400).json({ error: "tool_name is required" });
+    await pool.query(
+      `INSERT INTO generations (tool_name, output_url, status) VALUES ($1, $2, $3)`,
+      [tool_name, output_url || null, status || "completed"]
+    );
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/admin/stats", requireAdmin, async (req, res) => {
+  try {
+    const [genResult, todayResult, recentResult] = await Promise.all([
+      pool.query("SELECT COUNT(*) as cnt FROM generations"),
+      pool.query("SELECT COUNT(*) as cnt FROM generations WHERE created_at >= CURRENT_DATE"),
+      pool.query("SELECT id, tool_name, status, created_at FROM generations ORDER BY created_at DESC LIMIT 10"),
+    ]);
+    res.json({
+      userCount: 0,
+      genCount: parseInt(genResult.rows[0].cnt) || 0,
+      activeSubs: 0,
+      promoCount: 0,
+      todayGens: parseInt(todayResult.rows[0].cnt) || 0,
+      recentGens: recentResult.rows,
+    });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

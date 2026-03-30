@@ -100,8 +100,8 @@ const RedeemPromo = () => {
 
       setRedeemed(true);
       toast.success("Promo code redeemed successfully!");
-    } catch (e: any) {
-      toast.error(e.message || "Failed to redeem code");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to redeem code");
     } finally {
       setLoading(false);
     }

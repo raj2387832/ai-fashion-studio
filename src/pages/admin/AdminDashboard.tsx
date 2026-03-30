@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, CreditCard, Zap, TrendingUp, Activity, ArrowUpRight, Ticket, Clock, Eye } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDemo } from "@/contexts/DemoContext";
 import { Link } from "react-router-dom";
@@ -56,27 +55,27 @@ const AdminDashboard = () => {
 
     const fetchAll = async () => {
       setLoading(true);
-      const [users, gens, subs, promos, recent] = await Promise.all([
-        supabase.from("profiles").select("id", { count: "exact", head: true }),
-        supabase.from("generations").select("id", { count: "exact", head: true }),
-        supabase.from("user_subscriptions").select("id", { count: "exact", head: true }).eq("status", "active"),
-        supabase.from("promo_codes").select("id", { count: "exact", head: true }).eq("is_active", true),
-        supabase.from("generations").select("id, tool_name, status, created_at, user_id").order("created_at", { ascending: false }).limit(10),
-      ]);
-
-      setUserCount(users.count || 0);
-      setGenCount(gens.count || 0);
-      setActiveSubs(subs.count || 0);
-      setPromoCount(promos.count || 0);
-      setRecentGens((recent.data as RecentGen[]) || []);
-
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const { count: todayCount } = await supabase.from("generations")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", today.toISOString());
-      setTodayGens(todayCount || 0);
-
+      try {
+        const token = localStorage.getItem("admin_session_token") || "";
+        const res = await fetch("/api/admin/stats", {
+          headers: { "x-admin-token": token },
+        });
+        if (!res.ok) throw new Error("Failed to fetch stats");
+        const data = await res.json();
+        setUserCount(data.userCount ?? 0);
+        setGenCount(data.genCount ?? 0);
+        setActiveSubs(data.activeSubs ?? 0);
+        setPromoCount(data.promoCount ?? 0);
+        setTodayGens(data.todayGens ?? 0);
+        setRecentGens(data.recentGens ?? []);
+      } catch {
+        setUserCount(0);
+        setGenCount(0);
+        setActiveSubs(0);
+        setPromoCount(0);
+        setTodayGens(0);
+        setRecentGens([]);
+      }
       setLoading(false);
     };
     fetchAll();
@@ -102,13 +101,13 @@ const AdminDashboard = () => {
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <span className="editorial-label">Overview</span>
         <h1 className="font-serif text-3xl font-bold text-foreground mt-2">Admin Dashboard</h1>
-        <p className="mt-1 text-muted-foreground">
-          Platform overview and key metrics.{" "}
-          <Badge variant="outline" className="ml-2">
+        <div className="mt-1 flex items-center gap-2 text-muted-foreground">
+          <span>Platform overview and key metrics.</span>
+          <Badge variant="outline">
             <Activity className="h-3 w-3 mr-1" />
             {todayGens} generations today
           </Badge>
-        </p>
+        </div>
       </motion.div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -137,7 +136,6 @@ const AdminDashboard = () => {
         ))}
       </div>
 
-      {/* Quick Actions */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Link to="/admin/users">
           <Card className="border-border hover:border-primary/30 transition-all cursor-pointer group">
@@ -177,7 +175,6 @@ const AdminDashboard = () => {
         </Link>
       </div>
 
-      {/* Recent Activity */}
       <Card className="border-border">
         <CardHeader>
           <div className="flex items-center justify-between">

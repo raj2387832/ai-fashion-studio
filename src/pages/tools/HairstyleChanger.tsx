@@ -70,8 +70,8 @@ const HairstyleChanger = () => {
       setResult(images[0] || null);
       if (images[0]) toast.success("Hairstyle generated successfully!");
       else toast.error("No image generated. Try again.");
-    } catch (e: any) {
-      toast.error(e.message || "Generation failed");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Generation failed");
     } finally {
       setGenerating(false);
     }
