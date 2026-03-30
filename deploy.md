@@ -38,11 +38,23 @@ Before you start with any hosting provider, make sure you have the following rea
 | Node.js | 18 or newer | Runs the server and build tools |
 | PostgreSQL | 14 or newer | Stores styles and generation records |
 | npm | Comes with Node.js | Installs packages |
+| A Supabase account (free) | — | Provides user authentication; you need your project URL and anon key |
 | A Gemini API Key (optional) | — | Powers the AI image generation; can also use Replit AI Integration |
 
 ### Environment Variables
 
-Your server needs these environment variables set before starting:
+There are two types of environment variables: **build-time** (needed when running `npm run build`) and **runtime** (needed when running the server).
+
+#### Build-Time Variables (set BEFORE running `npm run build`)
+
+These get embedded into the frontend JavaScript during the build:
+
+| Variable | Required? | Description |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Yes | Your Supabase project URL (e.g. `https://abc123.supabase.co`). Find it in your Supabase dashboard → Settings → API. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Yes | Your Supabase anon/public key. Find it in your Supabase dashboard → Settings → API → `anon` `public` key. |
+
+#### Runtime Variables (set before starting the server)
 
 | Variable | Required? | Description |
 |---|---|---|
@@ -50,13 +62,20 @@ Your server needs these environment variables set before starting:
 | `GEMINI_API_KEY` | Optional | Google Gemini API key for AI generation (can also be set via the admin panel after launch) |
 | `PORT` | Optional | Defaults to `5000` in production |
 
+**Where to get Supabase credentials**: This app uses Supabase for user authentication. You need a free Supabase account at [supabase.com](https://supabase.com). Create a project, then find your URL and anon key in **Settings → API**.
+
 ### How to Build the App
 
-On your local machine (or on the server), run these commands:
+On your local machine (or on the server), set the Supabase build-time variables first, then build:
 
 ```bash
-npm install          # Install all packages
-npm run build        # Build the frontend into the dist/ folder
+# Set build-time variables (replace with your actual Supabase values)
+export VITE_SUPABASE_URL=https://your-project-id.supabase.co
+export VITE_SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIs...your-anon-key
+
+# Install packages and build
+npm install
+npm run build
 ```
 
 After building, the entire app runs with one command:
@@ -176,40 +195,40 @@ cd /var/www
 git clone YOUR_REPO_URL aifashion
 ```
 
-### Step 8: Install Dependencies and Build
+### Step 8: Set Up Environment Variables
 
-On the server:
-
-```bash
-cd /var/www/aifashion
-npm install
-npm run build
-```
-
-### Step 9: Set Up Environment Variables
-
-Create an environment file:
+Create an environment file before building (the build needs Supabase variables):
 
 ```bash
 nano /var/www/aifashion/.env
 ```
 
-Add these lines (adjust the password to match Step 6):
+Add these lines (replace with your actual values):
 
 ```
 DATABASE_URL=postgresql://fashionapp:choose_a_strong_password_here@localhost:5432/aifashion
 PORT=5000
 GEMINI_API_KEY=your_gemini_api_key_here
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
 ```
 
 Save the file: press `Ctrl+X`, then `Y`, then `Enter`.
 
-Now make the app load this file. Edit your startup:
+### Step 9: Install Dependencies and Build
+
+The `VITE_*` variables must be set before building (they get embedded into the frontend):
 
 ```bash
-# Quick test that it works:
 cd /var/www/aifashion
 export $(cat .env | xargs)
+npm install
+npm run build
+```
+
+Quick test that the server starts:
+
+```bash
 node server.js
 ```
 
@@ -244,7 +263,9 @@ module.exports = {
     env: {
       DATABASE_URL: "postgresql://fashionapp:choose_a_strong_password_here@localhost:5432/aifashion",
       PORT: "5000",
-      GEMINI_API_KEY: "your_gemini_api_key_here"
+      GEMINI_API_KEY: "your_gemini_api_key_here",
+      VITE_SUPABASE_URL: "https://your-project-id.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "your-supabase-anon-key"
     }
   }]
 };
@@ -384,16 +405,21 @@ Follow Steps 1–2 from Option A above.
 
 ### Step 3: Build the Static Frontend
 
-On your local computer, build the frontend:
+On your local computer, set the Supabase build-time variables and build:
 
 ```bash
+# Set required build-time variables (replace with your Supabase values)
+export VITE_SUPABASE_URL=https://your-project-id.supabase.co
+export VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
+
+# Install and build
 npm install
 npm run build
 ```
 
 This creates a `dist/` folder containing all the static files (HTML, CSS, JavaScript, images).
 
-**Note**: The static frontend will show the UI but API calls (AI generation, style loading, admin features) will fail unless the backend is hosted on the same domain. For a fully working static-only deployment, you would need to modify `src/lib/ai-generate.ts` and other API call locations to point to your external API server's URL.
+**Note**: The static frontend will show the UI and Supabase authentication will work, but API calls (AI generation, style loading, admin features) will fail unless the backend is hosted on the same domain. For a fully working static-only deployment, you would need to modify `src/lib/ai-generate.ts` and other API call locations to point to your external API server's URL.
 
 ### Step 4: Configure SPA Routing
 
@@ -532,29 +558,36 @@ cd /var/www
 git clone YOUR_REPO_URL aifashion
 ```
 
-### Step 8: Install Dependencies and Build
+### Step 8: Set Up Environment Variables
 
-```bash
-cd /var/www/aifashion
-npm install
-npm run build
-```
-
-### Step 9: Set Up Environment Variables
+Create an environment file before building (the build needs Supabase variables):
 
 ```bash
 nano /var/www/aifashion/.env
 ```
 
-Add:
+Add (replace with your actual values):
 
 ```
 DATABASE_URL=postgresql://fashionapp:choose_a_strong_password_here@localhost:5432/aifashion
 PORT=5000
 GEMINI_API_KEY=your_gemini_api_key_here
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
 ```
 
 Save: `Ctrl+X`, `Y`, `Enter`.
+
+### Step 9: Install Dependencies and Build
+
+The `VITE_*` variables must be set before building (they get embedded into the frontend):
+
+```bash
+cd /var/www/aifashion
+export $(cat .env | xargs)
+npm install
+npm run build
+```
 
 ### Step 10: Keep the App Running with PM2
 
@@ -685,16 +718,21 @@ Follow Steps 1–2 from Option C above.
 
 ### Step 3: Build the Static Frontend
 
-On your local computer:
+On your local computer, set the Supabase build-time variables and build:
 
 ```bash
+# Set required build-time variables (replace with your Supabase values)
+export VITE_SUPABASE_URL=https://your-project-id.supabase.co
+export VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
+
+# Install and build
 npm install
 npm run build
 ```
 
 This creates a `dist/` folder containing all the static files.
 
-**Note**: The static frontend will show the UI but API calls (AI generation, style loading, admin features) will fail unless the backend is hosted on the same domain. For a fully working static-only deployment, you would need to modify `src/lib/ai-generate.ts` and other API call locations to point to your external API server's URL.
+**Note**: The static frontend will show the UI and Supabase authentication will work, but API calls (AI generation, style loading, admin features) will fail unless the backend is hosted on the same domain. For a fully working static-only deployment, you would need to modify `src/lib/ai-generate.ts` and other API call locations to point to your external API server's URL.
 
 ### Step 4: Configure SPA Routing
 
