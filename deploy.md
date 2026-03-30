@@ -1,16 +1,29 @@
 # AI Fashion Studio — Deployment Guide
 
-This guide walks you through deploying AI Fashion Studio to your own server using either **Spaceship.com** or **Namecheap**. It is written for complete beginners — no prior hosting experience required.
+This guide walks you through deploying AI Fashion Studio using either **Spaceship.com** or **Namecheap**. It is written for complete beginners — no prior hosting experience required.
+
+**Which hosting type do you need?**
+
+| | Shared Hosting (Static Frontend Only) | VPS (Full App — Recommended) |
+|---|---|---|
+| What it runs | Just the website UI — no AI generation, no database | Everything: website, AI generation, database |
+| Cost | Cheaper (~$2–5/month) | More (~$5–15/month) |
+| Difficulty | Easier | More steps, but this guide covers them all |
+| Limitations | You need a separate backend/API hosted elsewhere | None — fully self-contained |
+
+If you want the full app with AI generation and admin features, choose **VPS**. If you only need the static frontend and will host the API elsewhere, choose **Shared Hosting**.
 
 ---
 
 ## Table of Contents
 
 1. [Prerequisites](#1-prerequisites)
-2. [Option A: Deploy with Spaceship.com](#2-option-a-deploy-with-spaceshipcom)
-3. [Option B: Deploy with Namecheap](#3-option-b-deploy-with-namecheap)
-4. [Updating Your App](#4-updating-your-app)
-5. [Troubleshooting](#5-troubleshooting)
+2. [Option A: Deploy with Spaceship.com (VPS — Full App)](#2-option-a-deploy-with-spaceshipcom-vps--full-app)
+3. [Option B: Deploy with Spaceship.com (Shared Hosting — Static Frontend)](#3-option-b-deploy-with-spaceshipcom-shared-hosting--static-frontend)
+4. [Option C: Deploy with Namecheap (VPS — Full App)](#4-option-c-deploy-with-namecheap-vps--full-app)
+5. [Option D: Deploy with Namecheap (Shared Hosting — Static Frontend)](#5-option-d-deploy-with-namecheap-shared-hosting--static-frontend)
+6. [Updating Your App](#6-updating-your-app)
+7. [Troubleshooting](#7-troubleshooting)
 
 ---
 
@@ -66,7 +79,7 @@ Upload the **entire project folder** to your server. The most important files an
 
 ---
 
-## 2. Option A: Deploy with Spaceship.com
+## 2. Option A: Deploy with Spaceship.com (VPS — Full App)
 
 ### Step 1: Create a Spaceship Account
 
@@ -316,7 +329,95 @@ Open your browser and go to `https://yourdomain.com`. You should see AI Fashion 
 
 ---
 
-## 3. Option B: Deploy with Namecheap
+## 3. Option B: Deploy with Spaceship.com (Shared Hosting — Static Frontend)
+
+**Important**: Shared hosting does **not** support Node.js or PostgreSQL. This option deploys only the static frontend. AI generation, the admin panel, and database features will **not work** unless you host the backend API separately (e.g., on a VPS, Railway, Render, or another backend service) and configure the frontend to point to it.
+
+### What You Get
+
+- The website UI will load and look correct
+- Navigation between pages will work
+- But: no AI generation, no style loading from database, no admin dashboard functionality
+- To make these work, you need the API running somewhere and must set the `VITE_API_URL` environment variable at build time
+
+### Step 1: Create a Spaceship Account and Buy a Domain
+
+Follow Steps 1–2 from Option A above.
+
+### Step 2: Get Shared Hosting
+
+1. In your Spaceship dashboard, look for **Web Hosting** (not VPS)
+2. Choose any shared hosting plan
+3. Complete the purchase
+4. You'll get access to a **File Manager** or **cPanel** in your hosting dashboard
+
+### Step 3: Build the Static Frontend
+
+On your local computer, if you have a separate API server, set the API URL before building:
+
+```bash
+# Only if your API is hosted elsewhere:
+export VITE_API_URL=https://your-api-server.com
+
+# Build the frontend
+npm run build
+```
+
+This creates a `dist/` folder containing all the static files.
+
+### Step 4: Configure SPA Routing
+
+Single-page apps need a special rule so that all URLs load the same `index.html` file. Create a file called `.htaccess` inside your `dist/` folder:
+
+```bash
+nano dist/.htaccess
+```
+
+Paste this:
+
+```apache
+RewriteEngine On
+RewriteBase /
+RewriteRule ^index\.html$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.html [L]
+```
+
+Save the file.
+
+### Step 5: Upload Files
+
+1. Log in to your Spaceship hosting dashboard
+2. Open the **File Manager**
+3. Navigate to the `public_html` folder (this is your website's root directory)
+4. Delete any existing files in `public_html`
+5. Upload **all files from your `dist/` folder** into `public_html`, including the `.htaccess` file
+   - The `index.html` should be directly inside `public_html` (not in a subfolder)
+   - The `assets/` folder should be inside `public_html`
+
+### Step 6: Point Your Domain
+
+1. In your Spaceship dashboard, go to your domain's DNS settings
+2. Make sure the domain's **A Record** points to your shared hosting's IP address
+   - Spaceship usually configures this automatically when hosting and domain are on the same account
+3. If not, add an A Record with `@` pointing to the IP shown in your hosting dashboard
+
+### Step 7: Enable SSL
+
+1. In your hosting dashboard, look for **SSL/TLS** or **Security**
+2. Enable the free SSL certificate (most shared hosts include this)
+3. If available, turn on **Force HTTPS** to redirect all traffic to the secure version
+
+### Your Static Frontend is Live!
+
+Visit `https://yourdomain.com`. The website UI will load. Remember: AI features and admin tools require the backend API to be hosted separately.
+
+---
+
+## 4. Option C: Deploy with Namecheap (VPS — Full App)
+
+> This is the recommended Namecheap option for the full app with AI generation and database.
 
 ### Step 1: Create a Namecheap Account
 
@@ -522,7 +623,105 @@ Visit `https://yourdomain.com` to see your app running.
 
 ---
 
-## 4. Updating Your App
+## 5. Option D: Deploy with Namecheap (Shared Hosting — Static Frontend)
+
+**Important**: Shared hosting (like Namecheap's Stellar plans) does **not** support Node.js or PostgreSQL. This option deploys only the static frontend. AI generation, the admin panel, and database features will **not work** unless you host the backend API separately and configure the frontend to point to it.
+
+### What You Get
+
+- The website UI will load and look correct
+- Navigation between pages will work
+- But: no AI generation, no style loading from database, no admin dashboard functionality
+- To make these work, you need the API running somewhere and must set the `VITE_API_URL` environment variable at build time
+
+### Step 1: Create a Namecheap Account and Buy a Domain
+
+Follow Steps 1–2 from Option C above.
+
+### Step 2: Get Shared Hosting
+
+1. Go to [namecheap.com/hosting/shared](https://www.namecheap.com/hosting/shared/)
+2. Choose the **Stellar** plan (cheapest, works fine for a static site)
+3. Complete the purchase
+4. You'll get access to **cPanel** from your Namecheap dashboard → **Hosting List** → **Go to cPanel**
+
+### Step 3: Build the Static Frontend
+
+On your local computer:
+
+```bash
+# Only if your API is hosted elsewhere:
+export VITE_API_URL=https://your-api-server.com
+
+# Build the frontend
+npm run build
+```
+
+This creates a `dist/` folder.
+
+### Step 4: Configure SPA Routing
+
+Create a `.htaccess` file inside your `dist/` folder:
+
+```bash
+nano dist/.htaccess
+```
+
+Paste:
+
+```apache
+RewriteEngine On
+RewriteBase /
+RewriteRule ^index\.html$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.html [L]
+```
+
+Save the file.
+
+### Step 5: Upload Files via cPanel
+
+1. Log in to **cPanel** (from Namecheap dashboard → Hosting List → Go to cPanel)
+2. Open **File Manager**
+3. Navigate to `public_html`
+4. Delete any existing files in `public_html` (like the default `index.html`)
+5. Click **Upload** and upload all files from your `dist/` folder:
+   - `index.html`
+   - `assets/` folder (with all JS, CSS, and image files)
+   - `.htaccess` file (you may need to enable "Show Hidden Files" in File Manager settings to see it)
+6. Make sure `index.html` is directly inside `public_html`, not in a subfolder
+
+Alternatively, you can use FTP. Your FTP details are in cPanel under **FTP Accounts**.
+
+### Step 6: Point Your Domain
+
+If you bought both hosting and domain from Namecheap, it should be configured automatically. If not:
+
+1. Go to **Domain List** → **Manage** → **Advanced DNS**
+2. Add an **A Record**: Host `@`, Value = your hosting IP (found in cPanel → right sidebar)
+3. Add an **A Record**: Host `www`, Value = same IP
+4. Make sure Nameservers is set to **Namecheap BasicDNS**
+
+### Step 7: Enable SSL
+
+1. In cPanel, find **SSL/TLS** or **Let's Encrypt SSL**
+2. Click to install/enable a free SSL certificate for your domain
+3. Namecheap Stellar plans include **free AutoSSL** — it may activate automatically within a few hours
+4. To force HTTPS, check that your `.htaccess` includes (add before the rewrite rules if not):
+
+```apache
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+```
+
+### Your Static Frontend is Live!
+
+Visit `https://yourdomain.com`. The website UI will load. AI features require the backend API hosted separately.
+
+---
+
+## 6. Updating Your App
 
 When you make changes to your app and want to update the live version:
 
@@ -572,7 +771,7 @@ That's it! Your changes are now live. Verify by visiting your domain in the brow
 
 ---
 
-## 5. Troubleshooting
+## 7. Troubleshooting
 
 ### "502 Bad Gateway" in the Browser
 
