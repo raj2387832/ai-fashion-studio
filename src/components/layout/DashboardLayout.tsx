@@ -1,7 +1,7 @@
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import { 
   LayoutDashboard, Shirt, Palette, Image, Camera, User, 
-  CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight, Shield, Wand2, Eraser, History
+  CreditCard, LogOut, Sparkles, ChevronLeft, ChevronRight, Shield, Wand2, Eraser, History, Scissors
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { motion, AnimatePresence } from "framer-motion";
 const sidebarLinks = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Clothes Changer", href: "/tools/clothes-changer", icon: Shirt },
+  { label: "Hairstyle Changer", href: "/tools/hairstyle-changer", icon: Scissors },
   { label: "Outfit Generator", href: "/tools/outfit-generator", icon: Palette },
   { label: "Background Changer", href: "/tools/background-changer", icon: Image },
   { label: "Fashion Photoshoot", href: "/tools/fashion-photoshoot", icon: Camera },

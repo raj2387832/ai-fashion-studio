@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 interface GenerateOptions {
-  tool: "clothes-changer" | "outfit-generator" | "background-changer" | "fashion-photoshoot" | "object-remover";
+  tool: "clothes-changer" | "outfit-generator" | "background-changer" | "fashion-photoshoot" | "object-remover" | "hairstyle-changer";
   imageBase64: string;
   options?: Record<string, string>;
 }

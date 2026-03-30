@@ -149,6 +149,9 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
       case "fashion-photoshoot":
         prompt = `You are an elite fashion photographer AI. Transform this photo into a stunning professional "${options.style || "editorial"}" fashion photoshoot image. CRITICAL RULES: 1) Keep the person's face and identity IDENTICAL — do NOT change their facial features. 2) Enhance the overall image to match a high-end "${options.style || "editorial"}" fashion magazine aesthetic. 3) Apply professional lighting: dramatic highlights, soft shadows, and cinematic depth. 4) Improve composition and framing for a magazine-worthy shot. 5) If a reference style image is provided, replicate that EXACT photographic style — same mood, lighting setup, color grading, and artistic direction. 6) The result should look like it was shot by a top fashion photographer for Vogue or Harper's Bazaar. 7) Output a single photorealistic fashion image.`;
         break;
+      case "hairstyle-changer":
+        prompt = `You are a professional hair styling AI specializing in photorealistic virtual hair transformations. Your task: take the person in the provided photo and change ONLY their hairstyle to EXACTLY match the description below. CRITICAL RULES: 1) Keep the person's face, skin tone, facial features, expression, body, and clothing COMPLETELY IDENTICAL — do NOT alter anything except the hair. 2) Change their hairstyle to EXACTLY match: "${options.hairstyle || "a modern textured crop"}". 3) The new hairstyle must look completely natural and realistic on the person — proper hair texture, volume, shine, and natural hair physics. 4) Match the lighting and shadows of the new hair to the original photo's lighting conditions. 5) Ensure the hairline looks natural and blends seamlessly with the forehead and temples. 6) If a reference hairstyle image is provided, replicate that EXACT hairstyle — same cut, length, texture, color, and styling. 7) Output a single photorealistic image.`;
+        break;
       case "object-remover":
         prompt = `I am providing two images. The FIRST image is the original clean photo. The SECOND image is the same photo but with semi-transparent RED paint over the areas I want removed. Your task: take the FIRST (original) image and erase/remove everything that is painted red in the SECOND image. Fill those areas with natural background that blends seamlessly. Do NOT add any new objects, people, text, or elements. Do NOT change anything that is NOT painted red. Output a single clean image.`;
         break;
@@ -184,6 +187,8 @@ app.post("/api/ai-fashion-generate", async (req, res) => {
         ? "REFERENCE OUTFIT IMAGE BELOW — This is the EXACT outfit the person must wear. Replicate this outfit precisely: same garments, colors, patterns, fabrics, and styling. Do NOT deviate from this reference:"
         : tool === "fashion-photoshoot"
         ? "REFERENCE STYLE IMAGE BELOW — This is the EXACT photographic style to replicate. Match this lighting setup, color grading, mood, composition style, and artistic direction precisely:"
+        : tool === "hairstyle-changer"
+        ? "REFERENCE HAIRSTYLE IMAGE BELOW — This is the EXACT hairstyle to replicate on the person. Match this hair cut, length, texture, color, volume, and styling precisely. Do NOT change anything else about the person:"
         : "The following reference image shows the desired style/aesthetic. Use it as visual reference:";
       geminiParts.push({ text: refInstruction });
       const match = options.referenceImage.match(/^data:([^;]+);base64,(.+)$/);
@@ -260,6 +265,9 @@ app.post("/api/generate-style-image", async (req, res) => {
         break;
       case "outfit-generator":
         fullPrompt = `Generate a high-quality fashion flat lay or styled outfit image showing: ${prompt}. Display the complete outfit laid out neatly. Professional e-commerce style, clean background, well-lit. No person wearing the clothes.`;
+        break;
+      case "hairstyle-changer":
+        fullPrompt = `Generate a high-quality portrait-style reference image showing ONLY a hairstyle: ${prompt}. Show the hairstyle clearly from a slightly angled front view. Focus on the hair — the cut, texture, color, and styling. Clean studio background, professional hair salon reference photo style.`;
         break;
       case "clothes-changer":
       default:

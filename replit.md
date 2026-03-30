@@ -60,11 +60,20 @@ A hardcoded admin account exists that works regardless of database state:
 - The Clothes Changer page has category filter tabs for easy browsing
 - Admin can manage styles via `/admin/content-management`
 
+## Hairstyle Changer
+- Uses the same `clothing_styles` table with `tool_type = "hairstyle-changer"`
+- 39 built-in default hairstyles in `src/data/default-hairstyles.ts` as a fallback when DB is empty
+- Categories: Classic (Buzz Cut, Crew Cut, Pompadour, etc.), Modern (Quiff, Undercut, Fade, etc.), Trendy (Wolf Cut, Pixie, Bob, Braids, etc.), Anime (Eren, Mikasa, Levi, Light, L, Naruto, Goku, Gojo, Todoroki, etc.)
+- AI-generated thumbnail images stored in `public/style-images/hair/`
+- AI prompt emphasizes: preserve face, skin, body, clothing; ONLY change the hair
+- Page: `src/pages/tools/HairstyleChanger.tsx`, route: `/tools/hairstyle-changer`
+- Same DB-first fallback pattern as Clothes Changer
+
 ## Key Pages
 - `/` — Landing page
 - `/login`, `/signup`, `/forgot-password`, `/reset-password` — Auth
 - `/dashboard` — User dashboard (protected)
-- `/tools/clothes-changer`, `/tools/outfit-generator`, etc. — AI tools (protected)
+- `/tools/clothes-changer`, `/tools/hairstyle-changer`, `/tools/outfit-generator`, etc. — AI tools (protected)
 - `/admin/*` — Admin panel (admin/owner role required)
 - `/admin/ai-settings` — Configure AI provider / view status
 - `/pricing`, `/docs`, `/demo` — Public pages

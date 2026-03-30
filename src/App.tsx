@@ -36,6 +36,7 @@ const BackgroundChanger = lazy(() => import("./pages/tools/BackgroundChanger"));
 const FashionPhotoshoot = lazy(() => import("./pages/tools/FashionPhotoshoot"));
 const ImageGenerator = lazy(() => import("./pages/tools/ImageGenerator"));
 const ObjectRemover = lazy(() => import("./pages/tools/ObjectRemover"));
+const HairstyleChanger = lazy(() => import("./pages/tools/HairstyleChanger"));
 
 // Admin
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
@@ -83,6 +84,7 @@ const App = () => (
                 <Route path="/billing" element={<Billing />} />
                 <Route path="/history" element={<GenerationHistory />} />
                 <Route path="/tools/clothes-changer" element={<ClothesChanger />} />
+                <Route path="/tools/hairstyle-changer" element={<HairstyleChanger />} />
                 <Route path="/tools/outfit-generator" element={<OutfitGenerator />} />
                 <Route path="/tools/background-changer" element={<BackgroundChanger />} />
                 <Route path="/tools/fashion-photoshoot" element={<FashionPhotoshoot />} />

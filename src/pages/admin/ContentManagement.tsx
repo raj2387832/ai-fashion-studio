@@ -20,6 +20,7 @@ interface ClothingStyle {
 
 const TOOL_TYPES = [
   { value: "clothes-changer", label: "Clothes Changer" },
+  { value: "hairstyle-changer", label: "Hairstyle Changer" },
   { value: "background-changer", label: "Background Changer" },
   { value: "fashion-photoshoot", label: "Fashion Photoshoot" },
   { value: "image-generator", label: "Image Generator" },
@@ -59,6 +60,12 @@ const TOOL_CONFIG: Record<string, {
     nameLabel: "Outfit Style Name", namePlaceholder: "e.g. Business Casual",
     promptLabel: "Outfit Description (AI Prompt)", promptPlaceholder: "Smart business casual outfit...",
     promptHint: "Describe the complete outfit look.",
+  },
+  "hairstyle-changer": {
+    categories: ["Classic", "Modern", "Trendy", "Anime"],
+    nameLabel: "Hairstyle Name", namePlaceholder: "e.g. Textured Crop",
+    promptLabel: "Hairstyle Description (AI Prompt)", promptPlaceholder: "A modern textured crop with...",
+    promptHint: "Describe the hairstyle in detail: cut, length, texture, color.",
   },
 };
 
