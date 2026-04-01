@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "lVx5UOeYmdOmKNmcgyan6"
+uri = "file://deploy.txt"
+type = "text"
+title = "Deployment Guide (TXT)"
