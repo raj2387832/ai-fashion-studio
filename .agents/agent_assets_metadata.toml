@@ -1,8 +1,31 @@
 uploads = []
-generated = []
+
+[[generated]]
+id = "Pjn9FQBxUXB0glwERVU0p"
+uri = "file://gumroad-cover.png"
+type = "image"
+title = "Gumroad cover image"
+
+[[generated]]
+id = "1dQePVRB0Oh9UIxmBl--H"
+uri = "file://gumroad-thumbnail.png"
+type = "image"
+title = "Gumroad thumbnail image"
 
 [[outputs]]
 id = "lVx5UOeYmdOmKNmcgyan6"
 uri = "file://deploy.txt"
 type = "text"
 title = "Deployment Guide (TXT)"
+
+[[outputs]]
+id = "y7J5_e6UqCaEO3epU8bMi"
+uri = "file://gumroad-cover.png"
+type = "image"
+title = "Gumroad Cover (1280x720)"
+
+[[outputs]]
+id = "iXVx2wALd6-6HVU4IX4jV"
+uri = "file://gumroad-thumbnail.png"
+type = "image"
+title = "Gumroad Thumbnail (600x600)"
